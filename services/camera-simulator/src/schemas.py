@@ -21,6 +21,7 @@ PROCESSED_RESULT_SCHEMA = {
     "fields": [
         {"name": "image_id",           "type": "string"},
         {"name": "inspection_id",      "type": "string"},
+        {"name": "camera_id",          "type": "string"},
         {"name": "defect_detected",    "type": "boolean"},
         {"name": "defect_type",        "type": ["null", "string"], "default": None},
         {"name": "confidence",         "type": "float"},

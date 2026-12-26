@@ -30,6 +30,7 @@ _RESULT_SCHEMA = {
     "fields": [
         {"name": "image_id", "type": "string"},
         {"name": "inspection_id", "type": "string"},
+        {"name": "camera_id", "type": "string"},
         {"name": "defect_detected", "type": "boolean"},
         {"name": "defect_type", "type": ["null", "string"], "default": None},
         {"name": "confidence", "type": "float"},
@@ -88,6 +89,7 @@ class ConsumerWorker:
                 fastavro.schemaless_writer(buf, _PARSED_RESULT_SCHEMA, {
                     "image_id": result.image_id,
                     "inspection_id": result.inspection_id,
+                    "camera_id": record["camera_id"],
                     "defect_detected": result.defect_detected,
                     "defect_type": result.defect_type,
                     "confidence": result.confidence,

@@ -17,6 +17,7 @@ _RESULT_SCHEMA = {
     "fields": [
         {"name": "image_id", "type": "string"},
         {"name": "inspection_id", "type": "string"},
+        {"name": "camera_id", "type": "string"},
         {"name": "defect_detected", "type": "boolean"},
         {"name": "defect_type", "type": ["null", "string"], "default": None},
         {"name": "confidence", "type": "float"},
@@ -33,7 +34,24 @@ _RESULT_SCHEMA = {
         {"name": "timestamp", "type": "long"},
     ],
 }
-_PARSED_SCHEMA = fastavro.parse_schema(_RESULT_SCHEMA)
+RESULT_SCHEMA = fastavro.parse_schema(_RESULT_SCHEMA)
+
+
+def to_inspection(record: dict) -> Inspection:
+    """One processed-results record as a row of the inspections table."""
+    return Inspection(
+        inspection_id=record["inspection_id"],
+        image_id=record["image_id"],
+        camera_id=record["camera_id"],
+        is_defective=record["defect_detected"],
+        defect_score=record["confidence"],
+        anomaly_score=record["anomaly_score"],
+        classification_label=record.get("defect_type"),
+        bounding_boxes=record.get("bounding_boxes", []),
+        processing_time_ms=record["processing_time_ms"],
+        model_version=record["model_version"],
+        inspected_at=datetime.fromtimestamp(record["timestamp"] / 1000, tz=timezone.utc),
+    )
 
 
 class ResultIngestionService:
@@ -73,21 +91,9 @@ class ResultIngestionService:
                 logger.error("Kafka error: %s", msg.error())
                 continue
             try:
-                record = fastavro.schemaless_reader(io.BytesIO(msg.value()), _PARSED_SCHEMA)
+                record = fastavro.schemaless_reader(io.BytesIO(msg.value()), RESULT_SCHEMA)
                 async with self._session_factory() as session:
-                    inspection = Inspection(
-                        inspection_id=record["inspection_id"],
-                        image_id=record["image_id"],
-                        camera_id="unknown",
-                        is_defective=record["defect_detected"],
-                        defect_score=record["confidence"],
-                        anomaly_score=record["anomaly_score"],
-                        classification_label=record.get("defect_type"),
-                        bounding_boxes=record.get("bounding_boxes", []),
-                        processing_time_ms=record["processing_time_ms"],
-                        model_version=record["model_version"],
-                    )
-                    session.add(inspection)
+                    session.add(to_inspection(record))
                     await session.commit()
             except Exception as exc:
                 logger.error("Error ingesting result: %s", exc, exc_info=True)

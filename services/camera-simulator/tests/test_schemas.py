@@ -30,6 +30,7 @@ def test_processed_result_schema_serializes() -> None:
     record = {
         "image_id": str(uuid.uuid4()),
         "inspection_id": str(uuid.uuid4()),
+        "camera_id": "camera-01",
         "defect_detected": True,
         "defect_type": "scratch",
         "confidence": 0.94,
