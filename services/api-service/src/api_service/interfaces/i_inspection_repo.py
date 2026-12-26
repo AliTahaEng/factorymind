@@ -14,5 +14,11 @@ class IInspectionRepository(ABC):
         ...
 
     @abstractmethod
-    async def list_recent(self, limit: int = 50, offset: int = 0) -> Sequence[Inspection]:
+    async def list_recent(
+        self, limit: int = 50, offset: int = 0, search: str | None = None
+    ) -> Sequence[Inspection]:
+        ...
+
+    @abstractmethod
+    async def count(self, search: str | None = None) -> int:
         ...

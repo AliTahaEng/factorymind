@@ -1,9 +1,11 @@
 """Inspection schemas."""
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class BoundingBoxRead(BaseModel):
+    """Fractions of the frame, 0 to 1; x and y are the top left corner."""
+
     x: float
     y: float
     w: float
@@ -13,6 +15,8 @@ class BoundingBoxRead(BaseModel):
 
 
 class InspectionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     inspection_id: str
     image_id: str
     camera_id: str
@@ -25,9 +29,6 @@ class InspectionRead(BaseModel):
     processing_time_ms: int
     model_version: str | None
     inspected_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 class InspectionList(BaseModel):
