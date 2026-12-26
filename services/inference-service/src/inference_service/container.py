@@ -26,6 +26,10 @@ class ServiceContainer:
             yolo_conf_threshold=settings.yolo_confidence_threshold,
             anomaly_threshold=settings.anomaly_threshold,
             vit_threshold=settings.vit_defect_threshold,
+            yolo_model_name=settings.yolo_model_name,
+            vit_model_name=settings.vit_model_name,
+            anomaly_model_name=settings.anomaly_model_name,
+            model_version=self._model_version,
         )
         if settings.enable_kafka_consumer:
             self.consumer = KafkaConsumerAdapter(
@@ -47,19 +51,18 @@ class ServiceContainer:
 
     def _setup_backends(self, settings: Settings):
         if settings.enable_triton:
-            try:
-                from inference_service.adapters.triton_adapter import TritonAdapter
-                self._yolo = TritonAdapter(settings.triton_host, settings.triton_port)
-                self._vit = TritonAdapter(settings.triton_host, settings.triton_port)
-                self._anomaly = TritonAdapter(settings.triton_host, settings.triton_port)
-                logger.info("Using TritonAdapter backends")
-                return
-            except Exception as exc:
-                logger.warning("Triton unavailable, falling back to FakeTritonAdapter: %s", exc)
+            from inference_service.adapters.triton_adapter import TritonAdapter
+            self._yolo = TritonAdapter(settings.triton_host, settings.triton_port)
+            self._vit = TritonAdapter(settings.triton_host, settings.triton_port)
+            self._anomaly = TritonAdapter(settings.triton_host, settings.triton_port)
+            self._model_version = "ensemble-v1"
+            logger.info("Using TritonAdapter backends")
+            return
         self._yolo = FakeTritonAdapter(defect_probability=0.1)
         self._vit = FakeTritonAdapter(defect_probability=0.1)
         self._anomaly = FakeTritonAdapter(defect_probability=0.1)
-        logger.info("Using FakeTritonAdapter backends")
+        self._model_version = "stub-adapter"
+        logger.warning("Using FakeTritonAdapter backends: the scores are random")
 
 
 def init_container(settings: Settings) -> ServiceContainer:

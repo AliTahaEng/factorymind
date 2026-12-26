@@ -33,6 +33,10 @@ class EnsembleInferenceService:
         yolo_conf_threshold: float = 0.25,
         anomaly_threshold: float = 0.5,
         vit_threshold: float = 0.5,
+        yolo_model_name: str = "yolov8_defect",
+        vit_model_name: str = "vit_classifier",
+        anomaly_model_name: str = "efficientad_anomaly",
+        model_version: str = "ensemble-v1",
     ):
         self._yolo = yolo_backend
         self._vit = vit_backend
@@ -42,6 +46,10 @@ class EnsembleInferenceService:
         self._yolo_conf_threshold = yolo_conf_threshold
         self._anomaly_threshold = anomaly_threshold
         self._vit_threshold = vit_threshold
+        self._yolo_model_name = yolo_model_name
+        self._vit_model_name = vit_model_name
+        self._anomaly_model_name = anomaly_model_name
+        self._model_version = model_version
 
     async def run(self, image_id: str, image_bytes: bytes) -> InferenceResult:
         start = time.perf_counter()
@@ -76,9 +84,9 @@ class EnsembleInferenceService:
         image = decode_and_preprocess(image_bytes, self._width, self._height)
 
         request_id = str(uuid.uuid4())
-        model_input_yolo = ModelInput(image=image, model_name="yolov8_defect", request_id=request_id)
-        model_input_vit = ModelInput(image=image, model_name="vit_classifier", request_id=request_id)
-        model_input_anomaly = ModelInput(image=image, model_name="efficientad_anomaly", request_id=request_id)
+        model_input_yolo = ModelInput(image=image, model_name=self._yolo_model_name, request_id=request_id)
+        model_input_vit = ModelInput(image=image, model_name=self._vit_model_name, request_id=request_id)
+        model_input_anomaly = ModelInput(image=image, model_name=self._anomaly_model_name, request_id=request_id)
 
         yolo_out, vit_out, anomaly_out = await asyncio.gather(
             self._infer(self._yolo, model_input_yolo),
@@ -118,7 +126,7 @@ class EnsembleInferenceService:
             confidence=confidence,
             anomaly_score=anomaly_score,
             bounding_boxes=bboxes,
-            model_version="ensemble-v1",
+            model_version=self._model_version,
             processing_time_ms=elapsed_ms,
             timestamp=int(time.time() * 1000),
         )

@@ -1,11 +1,11 @@
-"""Fake Triton adapter — returns synthetic results for testing and when Triton is unavailable."""
+"""Stub backend — random scores that stand in for the models, which are not trained yet."""
 import time
 import random
 from inference_service.interfaces.i_model_backend import IModelBackend, ModelInput, ModelOutput
 
 
 class FakeTritonAdapter(IModelBackend):
-    """Returns deterministic synthetic inference results without a real Triton server."""
+    """Never looks at the image: random scores, and one fixed box when it reports a defect."""
 
     def __init__(self, defect_probability: float = 0.1):
         self._defect_probability = defect_probability
