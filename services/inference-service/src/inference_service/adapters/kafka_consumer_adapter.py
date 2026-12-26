@@ -1,6 +1,7 @@
 """Kafka consumer adapter wrapping confluent-kafka."""
 import asyncio
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from typing import AsyncIterator
 
 from confluent_kafka import Consumer, KafkaError, Message, TopicPartition
@@ -22,6 +23,8 @@ class KafkaConsumerAdapter(IMessageConsumer):
         self._topic = topic
         self._consumer: Consumer | None = None
         self._running = False
+        # One thread for the consumer: close() then waits for the poll in flight
+        self._kafka = ThreadPoolExecutor(max_workers=1, thread_name_prefix="kafka-consumer")
 
     async def start(self) -> None:
         self._consumer = Consumer(self._config)
@@ -32,15 +35,13 @@ class KafkaConsumerAdapter(IMessageConsumer):
     async def stop(self) -> None:
         self._running = False
         if self._consumer:
-            self._consumer.close()
+            await asyncio.get_running_loop().run_in_executor(self._kafka, self._consumer.close)
             self._consumer = None
         logger.info("Kafka consumer stopped")
 
     async def messages(self) -> AsyncIterator[ConsumedMessage]:
         while self._running:
-            msg = await asyncio.get_event_loop().run_in_executor(
-                None, lambda: self._consumer.poll(timeout=1.0)
-            )
+            msg = await asyncio.get_running_loop().run_in_executor(self._kafka, self._consumer.poll, 1.0)
             if msg is None:
                 continue
             if msg.error():

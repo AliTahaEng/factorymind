@@ -37,6 +37,18 @@ async def test_lag_counts_down_to_zero(broker):
     assert lags == [2, 1, 0]
 
 
+@pytest.mark.asyncio
+async def test_stopping_waits_for_the_poll_in_flight(broker):
+    producer, address = broker
+    consumer = KafkaConsumerAdapter(address, "raw-inspections", "test-stop")
+    await consumer.start()
+    reading = asyncio.create_task(anext(consumer.messages(), None))
+    await asyncio.sleep(0.2)  # the poll is now waiting in its thread
+    await consumer.stop()
+    async with asyncio.timeout(5):
+        assert await reading is None
+
+
 class FlakyClient:
     """Reports one broker error, then delivers a message."""
 
