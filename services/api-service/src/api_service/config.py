@@ -26,9 +26,7 @@ class Settings(BaseSettings):
     # API
     api_prefix: str = "/api/v1"
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3002"]
-
-    # MLflow
-    mlflow_tracking_uri: str = "http://localhost:5000"
+    rate_limit_per_minute: int = 120  # per client address
 
     # Observability
     log_level: str = "INFO"

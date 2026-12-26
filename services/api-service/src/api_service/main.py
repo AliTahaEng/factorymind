@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api_service.config import Settings
 from api_service.container import init_container
 from api_service.api.middleware import RequestIDMiddleware
+from api_service.middleware import AuditMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware
 from api_service.api.v1 import auth, inspections, analytics, models, websocket
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -33,14 +34,22 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+    # The last one added runs first: CORS wraps everything, so a 429 keeps its headers too.
+    app.add_middleware(AuditMiddleware)
+    app.add_middleware(
+        RateLimitMiddleware,
+        redis_url=settings.redis_url,
+        max_requests=settings.rate_limit_per_minute,
+    )
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins + ["*"],
+        allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_middleware(RequestIDMiddleware)
 
     prefix = settings.api_prefix
     app.include_router(auth.router, prefix=prefix)

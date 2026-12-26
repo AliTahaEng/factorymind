@@ -1,6 +1,6 @@
 """FastAPI dependency injection helpers."""
 import logging
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError
 
@@ -12,6 +12,7 @@ _bearer = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> dict:
     if credentials is None:
@@ -19,6 +20,7 @@ async def get_current_user(
     container = get_container()
     try:
         payload = await container.auth_service.verify_token(credentials.credentials)
+        request.state.user_id = payload["sub"]  # read by the audit middleware
         return payload
     except JWTError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))

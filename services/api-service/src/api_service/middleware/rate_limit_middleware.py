@@ -1,7 +1,8 @@
-"""Redis-backed sliding-window rate limiter."""
+"""Redis-backed fixed-window rate limiter, per client address."""
 import logging
 import time
-from fastapi import Request, HTTPException, status
+from fastapi import Request, status
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 import redis.asyncio as aioredis
 
@@ -25,11 +26,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             count = await self._redis.incr(key)
             if count == 1:
                 await self._redis.expire(key, self._window * 2)
-            if count > self._max:
-                raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                                    detail=f"Rate limit exceeded: {self._max} req/{self._window}s")
-        except HTTPException:
-            raise
         except Exception as exc:
             logger.warning("Rate limit check failed (allowing): %s", exc)
+            count = 0
+        if count > self._max:
+            # An HTTPException raised in a middleware would reach the client as a 500
+            return JSONResponse(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                content={"detail": f"Rate limit exceeded: {self._max} req/{self._window}s"},
+            )
         return await call_next(request)
