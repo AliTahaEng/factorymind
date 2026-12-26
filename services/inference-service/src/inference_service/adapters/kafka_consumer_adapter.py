@@ -3,9 +3,10 @@ import asyncio
 import logging
 from typing import AsyncIterator
 
-from confluent_kafka import Consumer, KafkaError, KafkaException
+from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
 
 from inference_service.interfaces.i_message_consumer import IMessageConsumer, ConsumedMessage
+from inference_service.metrics import KAFKA_CONSUMER_LAG
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +47,21 @@ class KafkaConsumerAdapter(IMessageConsumer):
                 if msg.error().code() == KafkaError._PARTITION_EOF:
                     continue
                 raise KafkaException(msg.error())
+            self._record_lag(msg)
             yield ConsumedMessage(
                 key=msg.key(),
                 value=msg.value(),
                 topic=msg.topic(),
                 partition=msg.partition(),
                 offset=msg.offset(),
+            )
+
+    def _record_lag(self, msg: Message) -> None:
+        """Messages still waiting behind this one, from the watermark the client already holds."""
+        _, high = self._consumer.get_watermark_offsets(
+            TopicPartition(msg.topic(), msg.partition()), cached=True
+        )
+        if high >= 0:  # negative until the first fetch reports it
+            KAFKA_CONSUMER_LAG.labels(msg.topic(), str(msg.partition())).set(
+                max(high - msg.offset() - 1, 0)
             )

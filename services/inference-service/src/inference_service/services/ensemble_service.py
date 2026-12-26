@@ -4,11 +4,20 @@ import logging
 import time
 import uuid
 
-from inference_service.interfaces.i_model_backend import IModelBackend, ModelInput
+from inference_service.interfaces.i_model_backend import IModelBackend, ModelInput, ModelOutput
+from inference_service.metrics import (
+    ACTIVE_CONNECTIONS,
+    DEFECT_COUNTER,
+    INFERENCE_COUNTER,
+    INFERENCE_LATENCY,
+)
 from inference_service.schemas.result import InferenceResult, BoundingBox
 from inference_service.services.preprocessor import decode_and_preprocess
 
 logger = logging.getLogger(__name__)
+
+# model_name label of the merged result, beside the names of the single models
+ENSEMBLE = "ensemble"
 
 
 class EnsembleInferenceService:
@@ -36,8 +45,34 @@ class EnsembleInferenceService:
 
     async def run(self, image_id: str, image_bytes: bytes) -> InferenceResult:
         start = time.perf_counter()
+        with ACTIVE_CONNECTIONS.track_inprogress():
+            try:
+                result = await self._run(image_id, image_bytes)
+            except Exception:
+                INFERENCE_COUNTER.labels(ENSEMBLE, "error").inc()
+                raise
+        INFERENCE_LATENCY.labels(ENSEMBLE).observe(time.perf_counter() - start)
+        INFERENCE_COUNTER.labels(ENSEMBLE, "defect" if result.defect_detected else "ok").inc()
+        if result.defect_detected:
+            DEFECT_COUNTER.labels(result.defect_type).inc()
+        return result
+
+    async def _infer(self, backend: IModelBackend, model_input: ModelInput) -> ModelOutput:
+        start = time.perf_counter()
+        try:
+            output = await backend.infer(model_input)
+        except Exception:
+            INFERENCE_COUNTER.labels(model_input.model_name, "error").inc()
+            raise
+        INFERENCE_LATENCY.labels(model_input.model_name).observe(time.perf_counter() - start)
+        INFERENCE_COUNTER.labels(
+            model_input.model_name, "defect" if output.defect_detected else "ok"
+        ).inc()
+        return output
+
+    async def _run(self, image_id: str, image_bytes: bytes) -> InferenceResult:
+        start = time.perf_counter()
         inspection_id = str(uuid.uuid4())
-        import numpy as np
         image = decode_and_preprocess(image_bytes, self._width, self._height)
 
         request_id = str(uuid.uuid4())
@@ -46,9 +81,9 @@ class EnsembleInferenceService:
         model_input_anomaly = ModelInput(image=image, model_name="efficientad_anomaly", request_id=request_id)
 
         yolo_out, vit_out, anomaly_out = await asyncio.gather(
-            self._yolo.infer(model_input_yolo),
-            self._vit.infer(model_input_vit),
-            self._anomaly.infer(model_input_anomaly),
+            self._infer(self._yolo, model_input_yolo),
+            self._infer(self._vit, model_input_vit),
+            self._infer(self._anomaly, model_input_anomaly),
         )
 
         # Ensemble decision: defect if any model fires above threshold
@@ -75,7 +110,6 @@ class EnsembleInferenceService:
         bboxes = [BoundingBox(**bb) for bb in yolo_out.bounding_boxes]
 
         elapsed_ms = int((time.perf_counter() - start) * 1000)
-        import time as t
         return InferenceResult(
             image_id=image_id,
             inspection_id=inspection_id,
@@ -86,5 +120,5 @@ class EnsembleInferenceService:
             bounding_boxes=bboxes,
             model_version="ensemble-v1",
             processing_time_ms=elapsed_ms,
-            timestamp=int(t.time() * 1000),
+            timestamp=int(time.time() * 1000),
         )

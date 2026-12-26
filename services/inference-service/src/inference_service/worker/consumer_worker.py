@@ -2,12 +2,12 @@
 import asyncio
 import io
 import logging
-import time
 
 import fastavro
 
 from inference_service.interfaces.i_message_consumer import IMessageConsumer
 from inference_service.interfaces.i_message_publisher import IMessagePublisher
+from inference_service.metrics import KAFKA_MESSAGES_PROCESSED
 from inference_service.services.ensemble_service import EnsembleInferenceService
 
 logger = logging.getLogger(__name__)
@@ -102,5 +102,7 @@ class ConsumerWorker:
                     key=record["image_id"].encode(),
                     value=buf.getvalue(),
                 )
+                KAFKA_MESSAGES_PROCESSED.labels(msg.topic, "ok").inc()
             except Exception as exc:
+                KAFKA_MESSAGES_PROCESSED.labels(msg.topic, "error").inc()
                 logger.error("Error processing message: %s", exc, exc_info=True)
