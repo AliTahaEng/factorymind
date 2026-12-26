@@ -8,6 +8,7 @@ from sqlalchemy import select
 from api_service.schemas.auth import LoginRequest, PasswordChange, TokenResponse, UserCreate, UserRead
 from api_service.models.db_models import User
 from api_service.container import get_container
+from api_service.metrics import AUTH_EVENTS
 from api_service.api.deps import get_current_user, require_admin
 
 logger = logging.getLogger(__name__)
@@ -22,11 +23,14 @@ async def login(req: LoginRequest):
         result = await session.execute(select(User).where(User.username == req.username))
         user = result.scalar_one_or_none()
         if not user or not container.auth_service.verify_password(req.password, user.hashed_password):
+            AUTH_EVENTS.labels("login_failed").inc()
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
         if not user.is_active:
+            AUTH_EVENTS.labels("login_failed").inc()
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account disabled")
         access_token, expires_in = container.auth_service.create_access_token(str(user.id), user.role)
         refresh_token = container.auth_service.create_refresh_token(str(user.id))
+        AUTH_EVENTS.labels("login").inc()
         return TokenResponse(
             access_token=access_token,
             refresh_token=refresh_token,
@@ -42,6 +46,7 @@ async def logout(
     if credentials:
         container = get_container()
         await container.auth_service.logout(credentials.credentials)
+        AUTH_EVENTS.labels("logout").inc()
 
 
 @router.get("/me", response_model=UserRead)

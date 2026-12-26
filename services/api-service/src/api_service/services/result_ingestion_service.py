@@ -2,12 +2,14 @@
 import asyncio
 import io
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import fastavro
 from confluent_kafka import Consumer, KafkaError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from api_service.metrics import INSPECTIONS_INGESTED
 from api_service.models.db_models import Inspection
 
 logger = logging.getLogger(__name__)
@@ -66,23 +68,25 @@ class ResultIngestionService:
         self._session_factory = session_factory
         self._running = False
         self._consumer: Consumer | None = None
+        # One thread for the consumer: close() then waits for the poll in flight
+        self._kafka = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ingestion")
 
     async def start(self) -> None:
         self._consumer = Consumer(self._config)
         self._consumer.subscribe([self._topic])
         self._running = True
-        asyncio.create_task(self._consume_loop())
+        self._task = asyncio.create_task(self._consume_loop())
         logger.info("ResultIngestionService started consuming %s", self._topic)
 
     async def stop(self) -> None:
         self._running = False
         if self._consumer:
-            self._consumer.close()
+            await asyncio.get_running_loop().run_in_executor(self._kafka, self._consumer.close)
 
     async def _consume_loop(self) -> None:
         loop = asyncio.get_event_loop()
         while self._running:
-            msg = await loop.run_in_executor(None, lambda: self._consumer.poll(timeout=1.0))
+            msg = await loop.run_in_executor(self._kafka, self._consumer.poll, 1.0)
             if msg is None:
                 continue
             if msg.error():
@@ -95,5 +99,7 @@ class ResultIngestionService:
                 async with self._session_factory() as session:
                     session.add(to_inspection(record))
                     await session.commit()
+                INSPECTIONS_INGESTED.labels("defect" if record["defect_detected"] else "ok").inc()
             except Exception as exc:
+                INSPECTIONS_INGESTED.labels("error").inc()
                 logger.error("Error ingesting result: %s", exc, exc_info=True)

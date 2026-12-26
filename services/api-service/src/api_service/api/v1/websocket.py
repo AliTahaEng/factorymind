@@ -11,6 +11,7 @@ from confluent_kafka import Consumer
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from jose import JWTError
 from api_service.container import get_container
+from api_service.metrics import ACTIVE_WEBSOCKET_CONNECTIONS
 from api_service.services.result_ingestion_service import RESULT_SCHEMA
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ async def live_feed(websocket: WebSocket):
     # One thread per consumer: it may only be closed after the poll in flight has returned
     kafka = ThreadPoolExecutor(max_workers=1, thread_name_prefix="live-feed")
     closed = asyncio.create_task(_until_closed(websocket))
+    ACTIVE_WEBSOCKET_CONNECTIONS.inc()
     try:
         while not closed.done():
             msg = await loop.run_in_executor(kafka, consumer.poll, 0.5)
@@ -85,6 +87,7 @@ async def live_feed(websocket: WebSocket):
     except (WebSocketDisconnect, RuntimeError):
         pass  # closed between the check and the send
     finally:
+        ACTIVE_WEBSOCKET_CONNECTIONS.dec()
         closed.cancel()
         kafka.submit(consumer.close)
         kafka.shutdown(wait=False)
