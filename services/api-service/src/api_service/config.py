@@ -28,5 +28,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3002"]
     rate_limit_per_minute: int = 120  # per client address
 
+    # S3: the frames kept by the inference-service
+    s3_endpoint_url: str = "http://localhost:4566"
+    s3_raw_bucket: str = "factorymind-raw-dev"
+    aws_region: str = "us-east-1"
+
     # Observability
     log_level: str = "INFO"

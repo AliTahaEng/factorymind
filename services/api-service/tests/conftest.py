@@ -12,6 +12,10 @@ from api_service.main import create_app
 from api_service.models.db_models import Base, User
 from api_service.services.auth_service import AuthService
 
+# The S3 client wants credentials even where a test answers for it
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "test")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test")
+
 
 @pytest.fixture(autouse=True)
 def reset_container():

@@ -1,5 +1,5 @@
 """Inspection history endpoints."""
-from fastapi import APIRouter, Query, Depends
+from fastapi import APIRouter, HTTPException, Query, Depends, Response
 from api_service.schemas.inspection import InspectionRead, InspectionList
 from api_service.container import get_container
 from api_service.api.deps import get_current_user
@@ -36,9 +36,24 @@ async def get_inspection(
     container = get_container()
     async with container.session_factory() as session:
         from api_service.adapters.pg_inspection_repo import PgInspectionRepository
-        from fastapi import HTTPException
         repo = PgInspectionRepository(session)
         item = await repo.get_by_id(inspection_id)
         if not item:
             raise HTTPException(status_code=404, detail="Inspection not found")
         return InspectionRead.model_validate(item)
+
+
+@router.get("/{inspection_id}/frame", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
+async def get_frame(
+    inspection_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    """The frame that was inspected, passed through so that the bucket stays private."""
+    container = get_container()
+    async with container.session_factory() as session:
+        from api_service.adapters.pg_inspection_repo import PgInspectionRepository
+        item = await PgInspectionRepository(session).get_by_id(inspection_id)
+    frame = await container.frames.get(item.image_id) if item else None
+    if frame is None:
+        raise HTTPException(status_code=404, detail="Frame not found")
+    return Response(frame, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})

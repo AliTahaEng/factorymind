@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 from api_service.config import Settings
 from api_service.adapters.redis_token_store import RedisTokenStore
+from api_service.adapters.s3_frame_store import S3FrameStore
 from api_service.services.auth_service import AuthService
 from api_service.services.result_ingestion_service import ResultIngestionService
 
@@ -19,6 +20,11 @@ class ServiceContainer:
         self.session_factory = async_sessionmaker(self._engine, expire_on_commit=False)
         self._token_store = RedisTokenStore(settings.redis_url)
         self.auth_service = AuthService(settings, self._token_store)
+        self.frames = S3FrameStore(
+            bucket=settings.s3_raw_bucket,
+            endpoint_url=settings.s3_endpoint_url,
+            region=settings.aws_region,
+        )
         self.ingestion_service = ResultIngestionService(
             bootstrap_servers=settings.kafka_bootstrap_servers,
             topic=settings.kafka_results_topic,
