@@ -14,3 +14,14 @@ dependencies = [
     "pydantic-settings==2.5.2",
     "tqdm==4.66.5",
 ]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.3",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
