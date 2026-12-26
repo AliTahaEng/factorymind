@@ -39,6 +39,8 @@ class AuthService:
         if await self._token_store.is_blacklisted(token):
             raise JWTError("Token has been revoked")
         payload = jwt.decode(token, self._settings.jwt_secret_key, algorithms=[self._settings.jwt_algorithm])
+        if payload.get("type") != "access":
+            raise JWTError("Not an access token")
         return payload
 
     async def logout(self, token: str) -> None:

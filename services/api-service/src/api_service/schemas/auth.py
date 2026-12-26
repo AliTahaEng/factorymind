@@ -1,5 +1,7 @@
 """Auth schemas."""
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from api_service.models.db_models import UserRole
 
 
 class LoginRequest(BaseModel):
@@ -18,7 +20,12 @@ class UserCreate(BaseModel):
     username: str
     password: str
     email: str | None = None
-    role: str = "viewer"
+    role: UserRole = UserRole.viewer
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8)
 
 
 class UserRead(BaseModel):

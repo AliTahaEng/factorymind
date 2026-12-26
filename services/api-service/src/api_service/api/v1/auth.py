@@ -1,14 +1,14 @@
 """Authentication endpoints."""
 import logging
+import uuid
 from fastapi import APIRouter, HTTPException, status, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from api_service.schemas.auth import LoginRequest, TokenResponse, UserCreate, UserRead
+from api_service.schemas.auth import LoginRequest, PasswordChange, TokenResponse, UserCreate, UserRead
 from api_service.models.db_models import User
 from api_service.container import get_container
-from api_service.api.deps import get_current_user
+from api_service.api.deps import get_current_user, require_admin
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -48,7 +48,7 @@ async def logout(
 async def me(current_user: dict = Depends(get_current_user)):
     container = get_container()
     async with container.session_factory() as session:
-        result = await session.execute(select(User).where(User.id == current_user["sub"]))
+        result = await session.execute(select(User).where(User.id == uuid.UUID(current_user["sub"])))
         user = result.scalar_one_or_none()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
@@ -61,9 +61,21 @@ async def me(current_user: dict = Depends(get_current_user)):
         )
 
 
+@router.post("/change-password", status_code=204)
+async def change_password(req: PasswordChange, current_user: dict = Depends(get_current_user)):
+    container = get_container()
+    async with container.session_factory() as session:
+        user = await session.get(User, uuid.UUID(current_user["sub"]))
+        if not user or not container.auth_service.verify_password(req.current_password, user.hashed_password):
+            # Not a 401: the dashboard answers that one by signing the user out
+            raise HTTPException(status_code=400, detail="Current password is wrong")
+        user.hashed_password = container.auth_service.hash_password(req.new_password)
+        await session.commit()
+
+
 @router.post("/register", response_model=UserRead, status_code=201)
-async def register(req: UserCreate):
-    """Register a new user (admin only in production, open for demo)."""
+async def register(req: UserCreate, current_user: dict = Depends(require_admin)):
+    """Create a user. Admins only: the request chooses the role."""
     container = get_container()
     async with container.session_factory() as session:
         existing = await session.execute(select(User).where(User.username == req.username))
@@ -73,7 +85,7 @@ async def register(req: UserCreate):
             username=req.username,
             hashed_password=container.auth_service.hash_password(req.password),
             email=req.email,
-            role=req.role,
+            role=req.role.value,
         )
         session.add(user)
         await session.commit()
