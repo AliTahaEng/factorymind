@@ -2,7 +2,7 @@
 import asyncio
 
 import pytest
-from confluent_kafka import Producer
+from confluent_kafka import KafkaError, Producer
 from prometheus_client import REGISTRY
 
 from inference_service.adapters.kafka_consumer_adapter import KafkaConsumerAdapter
@@ -35,3 +35,35 @@ async def test_lag_counts_down_to_zero(broker):
                 break
     await consumer.stop()
     assert lags == [2, 1, 0]
+
+
+class FlakyClient:
+    """Reports one broker error, then delivers a message."""
+
+    def __init__(self):
+        self._polls = iter([FakeMessage(error=KafkaError(KafkaError.UNKNOWN_TOPIC_OR_PART)), FakeMessage()])
+
+    def poll(self, timeout):
+        return next(self._polls)
+
+    def get_watermark_offsets(self, partition, cached):
+        return 0, 1
+
+
+class FakeMessage:
+    def __init__(self, error=None):
+        self.error = lambda: error
+        self.key = lambda: None
+        self.value = lambda: b"frame"
+        self.topic = lambda: "raw-inspections"
+        self.partition = lambda: 0
+        self.offset = lambda: 0
+
+
+@pytest.mark.asyncio
+async def test_a_broker_error_does_not_end_the_stream():
+    consumer = KafkaConsumerAdapter("unused:9092", "raw-inspections", "test-errors")
+    consumer._consumer = FlakyClient()
+    consumer._running = True
+    message = await anext(consumer.messages())
+    assert message.value == b"frame"

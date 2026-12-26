@@ -3,7 +3,7 @@ import asyncio
 import logging
 from typing import AsyncIterator
 
-from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
+from confluent_kafka import Consumer, KafkaError, Message, TopicPartition
 
 from inference_service.interfaces.i_message_consumer import IMessageConsumer, ConsumedMessage
 from inference_service.metrics import KAFKA_CONSUMER_LAG
@@ -46,7 +46,10 @@ class KafkaConsumerAdapter(IMessageConsumer):
             if msg.error():
                 if msg.error().code() == KafkaError._PARTITION_EOF:
                     continue
-                raise KafkaException(msg.error())
+                # A missing topic or a broker restart is reported here and passes;
+                # raising would end the worker's loop for good.
+                logger.error("Kafka error: %s", msg.error())
+                continue
             self._record_lag(msg)
             yield ConsumedMessage(
                 key=msg.key(),
