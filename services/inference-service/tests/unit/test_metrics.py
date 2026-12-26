@@ -1,5 +1,6 @@
 """Every metric the dashboards read must move when the service works."""
 import io
+from unittest.mock import AsyncMock
 
 import fastavro
 import pytest
@@ -94,7 +95,7 @@ async def test_kafka_messages_are_counted_by_outcome(value, status):
     before = _value("kafka_messages_processed_total", topic="raw-inspections", status=status)
     worker = ConsumerWorker(
         consumer=OneMessage(value), publisher=Published(),
-        ensemble=_ensemble(FakeTritonAdapter()), output_topic="processed-results",
+        ensemble=_ensemble(FakeTritonAdapter()), output_topic="processed-results", frames=AsyncMock(),
     )
     worker._running = True
     await worker._process_loop()

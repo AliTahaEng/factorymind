@@ -5,6 +5,7 @@ import logging
 
 import fastavro
 
+from inference_service.interfaces.i_frame_store import IFrameStore
 from inference_service.interfaces.i_message_consumer import IMessageConsumer
 from inference_service.interfaces.i_message_publisher import IMessagePublisher
 from inference_service.metrics import KAFKA_MESSAGES_PROCESSED
@@ -59,11 +60,13 @@ class ConsumerWorker:
         publisher: IMessagePublisher,
         ensemble: EnsembleInferenceService,
         output_topic: str,
+        frames: IFrameStore,
     ):
         self._consumer = consumer
         self._publisher = publisher
         self._ensemble = ensemble
         self._output_topic = output_topic
+        self._frames = frames
         self._running = False
 
     async def start(self) -> None:
@@ -85,6 +88,7 @@ class ConsumerWorker:
             try:
                 record = fastavro.schemaless_reader(io.BytesIO(msg.value), _PARSED_RAW_SCHEMA)
                 result = await self._ensemble.run(record["image_id"], record["image_bytes"])
+                await self._save_frame(record["image_id"], record["image_bytes"])
                 buf = io.BytesIO()
                 fastavro.schemaless_writer(buf, _PARSED_RESULT_SCHEMA, {
                     "image_id": result.image_id,
@@ -108,3 +112,10 @@ class ConsumerWorker:
             except Exception as exc:
                 KAFKA_MESSAGES_PROCESSED.labels(msg.topic, "error").inc()
                 logger.error("Error processing message: %s", exc, exc_info=True)
+
+    async def _save_frame(self, image_id: str, image_bytes: bytes) -> None:
+        """The picture is for the operator; losing it must not lose the result."""
+        try:
+            await self._frames.save(image_id, image_bytes)
+        except Exception as exc:
+            logger.warning("Frame %s was not stored: %s", image_id, exc)

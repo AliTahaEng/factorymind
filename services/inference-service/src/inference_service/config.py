@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # AWS
     aws_region: str = "us-east-1"
-    s3_exports_bucket: str = "factorymind-exports-dev"
+    s3_raw_bucket: str = "factorymind-raw-dev"
     s3_endpoint_url: str = "http://localhost:4566"
 
     # Feature flags

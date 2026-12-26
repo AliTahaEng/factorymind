@@ -3,6 +3,8 @@ from pydantic import BaseModel
 
 
 class BoundingBox(BaseModel):
+    """Fractions of the frame, 0 to 1; x and y are the top left corner."""
+
     x: float
     y: float
     w: float

@@ -5,6 +5,7 @@ from inference_service.config import Settings
 from inference_service.adapters.fake_triton_adapter import FakeTritonAdapter
 from inference_service.adapters.kafka_consumer_adapter import KafkaConsumerAdapter
 from inference_service.adapters.kafka_publisher_adapter import KafkaPublisherAdapter
+from inference_service.adapters.s3_frame_store import S3FrameStore
 from inference_service.services.ensemble_service import EnsembleInferenceService
 from inference_service.worker.consumer_worker import ConsumerWorker
 
@@ -45,6 +46,11 @@ class ServiceContainer:
                 publisher=self.publisher,
                 ensemble=self.ensemble,
                 output_topic=settings.kafka_output_topic,
+                frames=S3FrameStore(
+                    bucket=settings.s3_raw_bucket,
+                    endpoint_url=settings.s3_endpoint_url,
+                    region=settings.aws_region,
+                ),
             )
         else:
             self.worker = None
