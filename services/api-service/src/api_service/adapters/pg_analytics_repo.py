@@ -1,14 +1,27 @@
 """PostgreSQL analytics queries."""
+from datetime import datetime, timezone
 from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text
+from sqlalchemy import case, distinct, func, select, text
 
 from api_service.interfaces.i_analytics_repo import IAnalyticsRepository
+from api_service.models.db_models import Inspection
 
 
 class PgAnalyticsRepository(IAnalyticsRepository):
     def __init__(self, session: AsyncSession):
         self._session = session
+
+    async def get_summary(self, since: datetime) -> dict[str, Any]:
+        result = await self._session.execute(
+            select(
+                func.count().label("inspections"),
+                func.coalesce(func.sum(case((Inspection.is_defective, 1), else_=0)), 0).label("defects"),
+                func.count(distinct(Inspection.camera_id)).label("active_cameras"),
+                func.avg(Inspection.processing_time_ms).label("avg_processing_time_ms"),
+            ).where(Inspection.inspected_at >= since.astimezone(timezone.utc))
+        )
+        return dict(result.one()._mapping)
 
     async def get_defect_rates(self, days: int = 7) -> list[dict[str, Any]]:
         sql = text("""
@@ -22,8 +35,7 @@ class PgAnalyticsRepository(IAnalyticsRepository):
             FROM inspections
             WHERE inspected_at >= now() - make_interval(days => :days)
             GROUP BY 1
-            ORDER BY 1 DESC
-            LIMIT 168
+            ORDER BY 1
         """)
         result = await self._session.execute(sql, {"days": days})
         return [dict(row._mapping) for row in result]

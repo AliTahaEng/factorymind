@@ -4,6 +4,14 @@ from pydantic import BaseModel
 from typing import Any
 
 
+class InspectionSummary(BaseModel):
+    since: datetime
+    inspections: int
+    defects: int
+    active_cameras: int
+    avg_processing_time_ms: float | None
+
+
 class DefectRatePoint(BaseModel):
     period: datetime | str
     total: int
