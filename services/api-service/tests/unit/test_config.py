@@ -1,5 +1,4 @@
 """Test Settings configuration."""
-import pytest
 from api_service.config import Settings
 
 

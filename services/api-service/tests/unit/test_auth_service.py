@@ -1,6 +1,6 @@
 """Test AuthService."""
 import pytest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 from api_service.config import Settings
 from api_service.services.auth_service import AuthService
 

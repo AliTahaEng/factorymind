@@ -1,7 +1,5 @@
 """Test ensemble inference with fake adapters."""
-import asyncio
 import io
-import numpy as np
 import pytest
 from PIL import Image
 

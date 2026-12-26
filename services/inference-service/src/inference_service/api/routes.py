@@ -1,9 +1,8 @@
 """FastAPI route handlers for inference service."""
-import io
 import logging
 import time
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, Depends
+from fastapi import APIRouter, HTTPException, UploadFile, File
 from pydantic import BaseModel
 
 from inference_service.schemas.result import InferenceResult
@@ -36,10 +35,8 @@ async def ready():
 @router.post("/infer", response_model=InferenceResult)
 async def infer_endpoint(file: UploadFile = File(...)):
     """Accept an uploaded image file and run ensemble inference."""
-    from fastapi import Request
     image_bytes = await file.read()
     # Retrieve ensemble service from app state
-    from starlette.requests import Request as StarletteRequest
     # We'll access the container via a global for simplicity
     from inference_service.container import get_container
     container = get_container()

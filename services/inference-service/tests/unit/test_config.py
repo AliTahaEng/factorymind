@@ -1,5 +1,4 @@
 """Test Settings configuration."""
-import pytest
 from inference_service.config import Settings
 
 

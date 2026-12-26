@@ -1,10 +1,7 @@
 """Integration tests for API routes."""
-import io
 import pytest
-from PIL import Image
 from httpx import AsyncClient, ASGITransport
 from inference_service.main import create_app
-from inference_service.config import Settings
 from inference_service import container as _container_module
 
 

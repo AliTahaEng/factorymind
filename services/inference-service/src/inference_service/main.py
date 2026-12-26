@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from inference_service.config import Settings
-from inference_service.container import init_container, get_container
+from inference_service.container import init_container
 from inference_service.api.routes import router
 from inference_service.api.middleware import RequestLoggingMiddleware
 

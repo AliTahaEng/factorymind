@@ -1,6 +1,5 @@
 """Test ORM model structure."""
-import pytest
-from api_service.models.db_models import User, Inspection, DefectDetectionRecord, ModelVersion
+from api_service.models.db_models import User, Inspection, ModelVersion
 
 
 def test_user_model_has_required_columns():

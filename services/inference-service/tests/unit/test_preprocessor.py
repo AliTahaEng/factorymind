@@ -1,7 +1,6 @@
 """Test image preprocessing."""
 import io
 import numpy as np
-import pytest
 from PIL import Image
 
 from inference_service.services.preprocessor import decode_and_preprocess

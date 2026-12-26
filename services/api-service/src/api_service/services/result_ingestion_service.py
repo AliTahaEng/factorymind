@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 import fastavro
 from confluent_kafka import Consumer, KafkaError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from api_service.metrics import INSPECTIONS_INGESTED
 from api_service.models.db_models import Inspection
