@@ -49,7 +49,7 @@ The simulator replays pictures from an MVTec AD folder (`<category>/train|test/<
 | Metrics | Works: both services export to Prometheus; four Grafana dashboards; the alert rules have tests, but no Alertmanager sends them anywhere |
 | Logs | Promtail ships the containers' logs to Loki; read them in Grafana |
 | MLflow, Schema Registry, Tempo | **Run in the stack, nothing sends to them yet** |
-| `data-engineering/dbt` | Works on the API's tables: `make dbt-run`, `make dbt-test` |
+| `data-engineering/dbt` | Works on the API's tables, in the running stack: `pip install dbt-core==1.8.9 dbt-postgres==1.8.2`, then `make dbt-run`, `make dbt-test` |
 | `data-engineering/airflow` | **Drafts.** Seven DAGs, not deployed; several read columns this database does not have |
 | `training/` | **Settings only** (`params.yaml`, the list of libraries); there is no training code |
 | `kubernetes/` | **Drafts**: an ingress and two network policies, never applied |
