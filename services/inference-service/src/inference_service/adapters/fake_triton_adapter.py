@@ -5,7 +5,7 @@ from inference_service.interfaces.i_model_backend import IModelBackend, ModelInp
 
 
 class FakeTritonAdapter(IModelBackend):
-    """Never looks at the image: random scores, and one fixed box when it reports a defect."""
+    """Never looks at the image: random scores, high ones and one fixed box when it plays a defect."""
 
     def __init__(self, defect_probability: float = 0.1):
         self._defect_probability = defect_probability
@@ -13,7 +13,7 @@ class FakeTritonAdapter(IModelBackend):
     async def infer(self, model_input: ModelInput) -> ModelOutput:
         start = time.perf_counter()
         is_defect = random.random() < self._defect_probability
-        confidence = random.uniform(0.7, 0.99) if is_defect else random.uniform(0.01, 0.3)
+        confidence = random.uniform(0.7, 0.99) if is_defect else random.uniform(0.01, 0.2)
         anomaly = random.uniform(0.6, 0.95) if is_defect else random.uniform(0.01, 0.35)
         boxes = []
         if is_defect:
@@ -22,7 +22,6 @@ class FakeTritonAdapter(IModelBackend):
         return ModelOutput(
             model_name=model_input.model_name,
             request_id=model_input.request_id,
-            defect_detected=is_defect,
             confidence=confidence,
             anomaly_score=anomaly,
             bounding_boxes=boxes,

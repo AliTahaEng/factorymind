@@ -17,12 +17,13 @@ class ModelOutput:
     model_name: str
     request_id: str
     raw_outputs: dict[str, Any] = field(default_factory=dict)
-    # Parsed fields populated by EnsembleService
-    defect_detected: bool = False
+    # Scores parsed by the backend, 0 to 1
     confidence: float = 0.0
     anomaly_score: float = 0.0
     bounding_boxes: list[dict] = field(default_factory=list)
     latency_ms: float = 0.0
+    # Set by the ensemble: it alone knows the thresholds
+    defect_detected: bool = False
 
 
 class IModelBackend(ABC):

@@ -65,13 +65,16 @@ class EnsembleInferenceService:
             DEFECT_COUNTER.labels(result.defect_type).inc()
         return result
 
-    async def _infer(self, backend: IModelBackend, model_input: ModelInput) -> ModelOutput:
+    async def _infer(
+        self, backend: IModelBackend, model_input: ModelInput, threshold: float, score: str = "confidence"
+    ) -> ModelOutput:
         start = time.perf_counter()
         try:
             output = await backend.infer(model_input)
         except Exception:
             INFERENCE_COUNTER.labels(model_input.model_name, "error").inc()
             raise
+        output.defect_detected = getattr(output, score) >= threshold
         INFERENCE_LATENCY.labels(model_input.model_name).observe(time.perf_counter() - start)
         INFERENCE_COUNTER.labels(
             model_input.model_name, "defect" if output.defect_detected else "ok"
@@ -89,17 +92,13 @@ class EnsembleInferenceService:
         model_input_anomaly = ModelInput(image=image, model_name=self._anomaly_model_name, request_id=request_id)
 
         yolo_out, vit_out, anomaly_out = await asyncio.gather(
-            self._infer(self._yolo, model_input_yolo),
-            self._infer(self._vit, model_input_vit),
-            self._infer(self._anomaly, model_input_anomaly),
+            self._infer(self._yolo, model_input_yolo, self._yolo_conf_threshold),
+            self._infer(self._vit, model_input_vit, self._vit_threshold),
+            self._infer(self._anomaly, model_input_anomaly, self._anomaly_threshold, score="anomaly_score"),
         )
 
-        # Ensemble decision: defect if any model fires above threshold
-        defect_detected = (
-            (yolo_out.defect_detected and yolo_out.confidence >= self._yolo_conf_threshold)
-            or (vit_out.defect_detected and vit_out.confidence >= self._vit_threshold)
-            or (anomaly_out.anomaly_score >= self._anomaly_threshold)
-        )
+        # Ensemble decision: defect if any model reaches its threshold
+        defect_detected = yolo_out.defect_detected or vit_out.defect_detected or anomaly_out.defect_detected
 
         # Confidence = max of all
         confidence = max(yolo_out.confidence, vit_out.confidence, anomaly_out.confidence)
@@ -110,6 +109,8 @@ class EnsembleInferenceService:
         if defect_detected:
             if yolo_out.bounding_boxes:
                 defect_type = yolo_out.bounding_boxes[0].get("label", "defect")
+            elif yolo_out.defect_detected:
+                defect_type = "defect"
             elif vit_out.defect_detected:
                 defect_type = "classification_defect"
             else:

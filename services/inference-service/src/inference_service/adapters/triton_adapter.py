@@ -1,5 +1,8 @@
 """Triton gRPC adapter — production ML backend."""
+import asyncio
 import time
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 
 from inference_service.interfaces.i_model_backend import IModelBackend, ModelInput, ModelOutput
@@ -12,6 +15,8 @@ class TritonAdapter(IModelBackend):
         self._host = host
         self._port = port
         self._client = None
+        # The client blocks and is not thread-safe: one thread each, so three models still answer side by side
+        self._thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="triton")
 
     def _get_client(self):
         if self._client is None:
@@ -25,6 +30,9 @@ class TritonAdapter(IModelBackend):
         return self._client
 
     async def infer(self, model_input: ModelInput) -> ModelOutput:
+        return await asyncio.get_running_loop().run_in_executor(self._thread, self._infer, model_input)
+
+    def _infer(self, model_input: ModelInput) -> ModelOutput:
         # Errors are not caught here: an unreachable model must not pass a part as good.
         start = time.perf_counter()
         client = self._get_client()
@@ -45,7 +53,6 @@ class TritonAdapter(IModelBackend):
             model_name=model_input.model_name,
             request_id=model_input.request_id,
             raw_outputs={"output__0": raw.tolist()},
-            defect_detected=confidence > 0.5,
             confidence=confidence,
             anomaly_score=confidence,
             latency_ms=latency,
@@ -53,7 +60,8 @@ class TritonAdapter(IModelBackend):
 
     async def health_check(self) -> bool:
         try:
-            client = self._get_client()
-            return client.is_server_live()
+            return await asyncio.get_running_loop().run_in_executor(
+                self._thread, lambda: self._get_client().is_server_live()
+            )
         except Exception:
             return False
