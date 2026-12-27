@@ -3,6 +3,8 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { getInspection } from '@/lib/api';
+import type { BoundingBox } from '@/types/api';
+import { InspectionFrame } from '@/components/inspections/InspectionFrame';
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -11,6 +13,11 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
       <dd className="text-sm text-gray-800">{value}</dd>
     </div>
   );
+}
+
+/** The API gives fractions of the frame. */
+function boxPosition(box: BoundingBox) {
+  return (['x', 'y', 'w', 'h'] as const).map((k) => `${k} ${(box[k] * 100).toFixed(0)}%`).join(' ');
 }
 
 export default function InspectionDetailPage() {
@@ -131,36 +138,37 @@ export default function InspectionDetailPage() {
         <h2 className="mb-4 text-sm font-semibold text-gray-800">
           Detected Bounding Boxes ({inspection.bounding_boxes.length})
         </h2>
-        {inspection.bounding_boxes.length === 0 ? (
-          <p className="text-sm text-gray-400">No bounding boxes detected.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {inspection.bounding_boxes.map((bbox, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3"
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                      bbox.confidence > 0.8
-                        ? 'border-red-300 bg-red-100 text-red-800'
-                        : bbox.confidence > 0.5
-                        ? 'border-yellow-300 bg-yellow-100 text-yellow-800'
-                        : 'border-green-300 bg-green-100 text-green-800'
-                    }`}
-                  >
-                    {bbox.label}
-                    <span className="opacity-75">({(bbox.confidence * 100).toFixed(0)}%)</span>
-                  </span>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <InspectionFrame inspection={inspection} />
+          {inspection.bounding_boxes.length === 0 ? (
+            <p className="text-sm text-gray-400">No bounding boxes detected.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {inspection.bounding_boxes.map((bbox, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                        bbox.confidence > 0.8
+                          ? 'border-red-300 bg-red-100 text-red-800'
+                          : bbox.confidence > 0.5
+                          ? 'border-yellow-300 bg-yellow-100 text-yellow-800'
+                          : 'border-green-300 bg-green-100 text-green-800'
+                      }`}
+                    >
+                      {bbox.label}
+                      <span className="opacity-75">({(bbox.confidence * 100).toFixed(0)}%)</span>
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs text-gray-500">{boxPosition(bbox)}</span>
                 </div>
-                <span className="font-mono text-xs text-gray-400">
-                  x:{bbox.x.toFixed(0)} y:{bbox.y.toFixed(0)} w:{bbox.w.toFixed(0)} h:{bbox.h.toFixed(0)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

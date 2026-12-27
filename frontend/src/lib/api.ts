@@ -1,4 +1,4 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, isAxiosError } from 'axios';
 import type {
   AuthResponse,
   User,
@@ -73,6 +73,19 @@ export async function getInspections(
 export async function getInspection(id: string): Promise<Inspection> {
   const res = await apiClient.get<Inspection>(`/api/v1/inspections/${id}`);
   return res.data;
+}
+
+/** The inspected picture, or null when none is stored. An <img> could not send the token. */
+export async function getFrame(id: string): Promise<Blob | null> {
+  try {
+    const res = await apiClient.get<Blob>(`/api/v1/inspections/${id}/frame`, {
+      responseType: 'blob',
+    });
+    return res.data;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
+  }
 }
 
 export async function getSummary(since: string): Promise<InspectionSummary> {
