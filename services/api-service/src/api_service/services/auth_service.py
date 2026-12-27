@@ -1,5 +1,6 @@
 """JWT authentication and authorization service."""
 import logging
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
@@ -26,13 +27,13 @@ class AuthService:
 
     def create_access_token(self, subject: str, role: str) -> tuple[str, int]:
         expire = datetime.now(timezone.utc) + timedelta(minutes=self._settings.jwt_access_token_expire_minutes)
-        payload = {"sub": subject, "role": role, "exp": expire, "type": "access"}
+        payload = {"sub": subject, "role": role, "exp": expire, "type": "access", "jti": uuid.uuid4().hex}
         token = jwt.encode(payload, self._settings.jwt_secret_key, algorithm=self._settings.jwt_algorithm)
         return token, self._settings.jwt_access_token_expire_minutes * 60
 
     def create_refresh_token(self, subject: str) -> str:
         expire = datetime.now(timezone.utc) + timedelta(days=self._settings.jwt_refresh_token_expire_days)
-        payload = {"sub": subject, "exp": expire, "type": "refresh"}
+        payload = {"sub": subject, "exp": expire, "type": "refresh", "jti": uuid.uuid4().hex}
         return jwt.encode(payload, self._settings.jwt_secret_key, algorithm=self._settings.jwt_algorithm)
 
     async def verify_token(self, token: str) -> dict:

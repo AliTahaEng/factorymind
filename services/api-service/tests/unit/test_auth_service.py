@@ -37,3 +37,10 @@ async def test_verify_token(auth_service):
     payload = await auth_service.verify_token(token)
     assert payload["sub"] == "user-456"
     assert payload["role"] == "viewer"
+
+
+def test_two_sign_ins_in_one_second_are_two_sessions(auth_service):
+    """Signing out blacklists the token, so equal tokens would end both sessions."""
+    first, _ = auth_service.create_access_token("user-123", "operator")
+    second, _ = auth_service.create_access_token("user-123", "operator")
+    assert first != second
