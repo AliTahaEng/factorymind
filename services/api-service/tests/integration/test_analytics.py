@@ -26,9 +26,10 @@ def add(container):
 @pytest.mark.asyncio
 async def test_summary_counts_past_one_hundred_and_only_since_the_given_time(client, sign_in, add):
     midnight = datetime(2026, 3, 1, tzinfo=timezone(timedelta(hours=3)))
+    stored = midnight.astimezone(timezone.utc)  # as the ingestion writes it; SQLite keeps no offset
     await add(
-        *(_inspection(n, midnight + timedelta(seconds=n)) for n in range(150)),
-        _inspection(500, midnight - timedelta(seconds=1), camera_id="yesterday"),
+        *(_inspection(n, stored + timedelta(seconds=n)) for n in range(150)),
+        _inspection(500, stored - timedelta(seconds=1), camera_id="yesterday"),
     )
     response = await client.get(
         "/api/v1/analytics/summary", params={"since": midnight.isoformat()}, headers=await sign_in("viewer")
