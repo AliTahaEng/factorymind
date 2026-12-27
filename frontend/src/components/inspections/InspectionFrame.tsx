@@ -5,19 +5,24 @@ import { useQuery } from '@tanstack/react-query';
 import { getFrame } from '@/lib/api';
 import type { BoundingBox, Inspection } from '@/types/api';
 
-// The size the camera simulator sends; stands in when no frame is stored
-const EMPTY_FRAME = { width: 640, height: 640 };
+// Every frame is drawn at this width, whatever its own: the page shows them all equally wide,
+// so lines and labels keep one size, from a 96 px thumbnail to a 4000 px photograph
+const WIDTH = 640;
+// Stands in when no frame is stored
+const EMPTY_FRAME = { width: WIDTH, height: WIDTH };
 
 function draw(canvas: HTMLCanvasElement, image: ImageBitmap | null, boxes: BoundingBox[]) {
   const pen = canvas.getContext('2d');
   if (!pen) return;
-  const { width, height } = image ?? EMPTY_FRAME;
+  const width = WIDTH;
+  const height = image ? Math.round((WIDTH * image.height) / image.width) : EMPTY_FRAME.height;
   const density = window.devicePixelRatio || 1;
   canvas.width = width * density;
   canvas.height = height * density;
   pen.scale(density, density);
 
   if (image) {
+    pen.imageSmoothingQuality = 'high';
     pen.drawImage(image, 0, 0, width, height);
   } else {
     pen.fillStyle = '#f3f4f6';

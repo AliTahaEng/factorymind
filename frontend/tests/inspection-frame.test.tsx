@@ -22,10 +22,14 @@ const pen = {
   measureText: () => ({ width: 40 }),
 };
 
+function stubFrame(width: number, height: number) {
+  vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: vi.fn() }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never);
-  vi.stubGlobal('createImageBitmap', async () => ({ width: 800, height: 400, close: vi.fn() }));
+  stubFrame(800, 400);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -38,9 +42,21 @@ test('the boxes are drawn over the stored frame, in its own proportions', async 
 
   await waitFor(() => expect(pen.drawImage).toHaveBeenCalled());
   expect(requests.at(-1)?.url).toBe('/api/v1/inspections/ins-1/frame');
-  expect(pen.strokeRect).toHaveBeenLastCalledWith(160, 120, 80, 100);
+  expect(pen.strokeRect).toHaveBeenLastCalledWith(128, 96, 64, 80);
   expect(screen.getByRole('img', { name: /1 bounding box: scratch/ })).toBeTruthy();
   expect(screen.getByText('x 20% y 30% w 10% h 25%')).toBeTruthy();
+});
+
+test.each([[96, 72], [640, 480], [4000, 3000]])('on a frame of %i x %i the label is as large as on any other', async (width, height) => {
+  stubFrame(width, height);
+  answerApi((config) => (config.url?.endsWith('/frame') ? new Blob(['jpeg']) : inspection));
+  renderPage(<InspectionDetailPage />);
+
+  await waitFor(() => expect(pen.drawImage).toHaveBeenCalled());
+  const canvas = screen.getByRole<HTMLCanvasElement>('img');
+  const [, , , labelHeight] = pen.fillRect.mock.lastCall!;
+  expect(labelHeight / canvas.width).toBeCloseTo(26 / 640);
+  expect(canvas.width / canvas.height).toBeCloseTo(4 / 3);
 });
 
 test('without a stored frame the boxes stand on an empty one, and the page says so', async () => {
