@@ -29,7 +29,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U factorymind"]
+      # Over TCP: during the first start a temporary server answers on the socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U factorymind"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -99,6 +100,7 @@ services:
   # Runs, but the services do not register their Avro schemas in it yet
   schema-registry:
     image: confluentinc/cp-schema-registry:7.7.1
+    restart: on-failure
     depends_on:
       kafka:
         condition: service_healthy
@@ -136,6 +138,7 @@ services:
     build:
       context: services/mlflow-server
       dockerfile: Dockerfile
+    restart: on-failure
     depends_on:
       postgres:
         condition: service_healthy
@@ -163,6 +166,7 @@ services:
     build:
       context: services/inference-service
       dockerfile: Dockerfile
+    restart: on-failure
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -186,6 +190,7 @@ services:
     build:
       context: services/api-service
       dockerfile: Dockerfile
+    restart: on-failure
     depends_on:
       postgres:
         condition: service_healthy
@@ -216,6 +221,7 @@ services:
     build:
       context: services/camera-simulator
       dockerfile: Dockerfile
+    restart: on-failure
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -283,6 +289,7 @@ services:
   promtail:
     image: grafana/promtail:3.2.0
     command: -config.file=/etc/promtail/config.yaml
+    restart: on-failure
     depends_on:
       - loki
     volumes:
