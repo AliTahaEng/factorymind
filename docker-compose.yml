@@ -130,7 +130,7 @@ services:
       - factorymind
 
   # ─────────────────────────────────────────
-  # MLflow  (host: 5000): runs, but no service logs to it or reads it yet
+  # MLflow  (host: 5001, for macOS keeps 5000 to itself): runs, but no service logs to it or reads it yet
   # ─────────────────────────────────────────
   mlflow-server:
     build:
@@ -152,7 +152,7 @@ services:
       --host 0.0.0.0
       --port 5000
     ports:
-      - "5000:5000"
+      - "5001:5000"
     networks:
       - factorymind
 

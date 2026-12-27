@@ -4,7 +4,7 @@ up:
 	docker compose up --build -d
 
 down:
-	docker compose down -v
+	docker compose --profile simulation down -v
 
 build:
 	docker compose build
