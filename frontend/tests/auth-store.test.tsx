@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -43,4 +43,18 @@ test('a signed-in visitor gets the same first render as the server', async () =>
 test('a visitor without a token is sent to the sign-in page', async () => {
   render(await loadLayout());
   expect(router.replace).toHaveBeenCalledWith('/login');
+});
+
+test.each([
+  ['admin', true],
+  ['operator', true],
+  ['viewer', false],
+] as const)('the menu of the role %s offers the models: %s', async (role, isOffered) => {
+  localStorage.setItem('factorymind_token', 'a-token');
+  const layout = await loadLayout();
+  const { useAuthStore } = await import('@/store/auth');
+  useAuthStore.setState({ user: { id: '1', username: role, email: null, role, is_active: true } });
+  render(layout);
+  expect(screen.getByRole('link', { name: 'Dashboard' })).toBeTruthy();
+  expect(!!screen.queryByRole('link', { name: 'Models' })).toBe(isOffered);
 });
