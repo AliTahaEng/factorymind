@@ -204,6 +204,7 @@ services:
       AWS_SECRET_ACCESS_KEY: test
       # Set your own in .env for anything but a local machine
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-factorymind-dev-secret-key-change-in-production}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
       - "8000:8000"
     networks:

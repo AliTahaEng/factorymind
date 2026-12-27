@@ -1,4 +1,5 @@
 """The middlewares as the application mounts them."""
+from collections import Counter
 from unittest.mock import AsyncMock
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from api_service.main import create_app
 from api_service.middleware import RateLimitMiddleware
 from api_service.models.db_models import AuditLog
 
@@ -44,23 +46,29 @@ async def test_a_change_is_written_to_the_audit_log(client, container, sign_in):
     assert entry.user_id
 
 
-@pytest.mark.asyncio
-async def test_too_many_requests_get_a_429():
-    app = FastAPI()
-    app.add_middleware(RateLimitMiddleware, redis_url="redis://unused", max_requests=2)
+def _count_in_memory(app: FastAPI) -> None:
+    """Give the mounted limiter a dictionary for a Redis."""
+    counts = Counter()
 
-    @app.get("/x")
-    async def x():
-        return {}
+    async def incr(key):
+        counts[key] += 1
+        return counts[key]
 
-    counter = AsyncMock()
-    counter.incr.side_effect = [1, 2, 3]
     app.middleware_stack = app.build_middleware_stack()
     limiter = app.middleware_stack
     while not isinstance(limiter, RateLimitMiddleware):
         limiter = limiter.app
-    limiter._redis = counter
+    limiter._redis = AsyncMock(incr=incr)
+    limiter._max = 2
 
+
+@pytest.mark.asyncio
+async def test_too_many_requests_get_a_429_and_can_still_sign_in(container):
+    app = create_app()
+    _count_in_memory(app)
+    wrong = {"username": "nobody", "password": "wrong"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-        codes = [(await ac.get("/x")).status_code for _ in range(3)]
-    assert codes == [200, 200, 429]
+        codes = [(await ac.get("/api/v1/auth/me")).status_code for _ in range(3)]
+        logins = [(await ac.post("/api/v1/auth/login", json=wrong)).status_code for _ in range(3)]
+    assert codes == [401, 401, 429]
+    assert logins == [401, 401, 429]

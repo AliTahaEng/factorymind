@@ -40,6 +40,7 @@ def create_app() -> FastAPI:
         RateLimitMiddleware,
         redis_url=settings.redis_url,
         max_requests=settings.rate_limit_per_minute,
+        counted_apart=frozenset({f"{settings.api_prefix}/auth/login"}),  # a busy dashboard must not lock its door
     )
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIDMiddleware)
