@@ -11,7 +11,6 @@ volumes:
   grafana_data:
   loki_data:
   tempo_data:
-  triton_models:
   mvtec_data:
 
 services:
@@ -77,7 +76,7 @@ services:
     volumes:
       - kafka_data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list 2>/dev/null || exit 0"]
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
       interval: 10s
       timeout: 10s
       retries: 10
@@ -85,6 +84,19 @@ services:
     networks:
       - factorymind
 
+  # Creates the topics, then exits: the broker does not create them on its own
+  kafka-init:
+    image: confluentinc/cp-kafka:7.7.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./infrastructure/kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ["bash", "/create-topics.sh"]
+    networks:
+      - factorymind
+
+  # Runs, but the services do not register their Avro schemas in it yet
   schema-registry:
     image: confluentinc/cp-schema-registry:7.7.1
     depends_on:
@@ -118,7 +130,7 @@ services:
       - factorymind
 
   # ─────────────────────────────────────────
-  # MLflow  (host: 5000)
+  # MLflow  (host: 5000): runs, but no service logs to it or reads it yet
   # ─────────────────────────────────────────
   mlflow-server:
     build:
@@ -152,16 +164,15 @@ services:
       context: services/inference-service
       dockerfile: Dockerfile
     depends_on:
-      kafka:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-    env_file:
-      - .env
+      kafka-init:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_started
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SCHEMA_REGISTRY_URL: http://schema-registry:8081
       S3_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
       TRITON_HOST: triton-server
       TRITON_PORT: "8001"
       ENABLE_TRITON: "false"
@@ -180,17 +191,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
-    env_file:
-      - .env
+      kafka-init:
+        condition: service_completed_successfully
+      localstack:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql+asyncpg://factorymind:secret@postgres:5432/factorymind
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SCHEMA_REGISTRY_URL: http://schema-registry:8081
-      MLFLOW_TRACKING_URI: http://mlflow-server:5000
-      JWT_SECRET_KEY: factorymind-dev-secret-key-change-in-production
+      S3_ENDPOINT_URL: http://localstack:4566
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      # Set your own in .env for anything but a local machine
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-factorymind-dev-secret-key-change-in-production}
     ports:
       - "8000:8000"
     networks:
@@ -201,13 +214,10 @@ services:
       context: services/camera-simulator
       dockerfile: Dockerfile
     depends_on:
-      kafka:
-        condition: service_healthy
-      schema-registry:
-        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      SCHEMA_REGISTRY_URL: http://schema-registry:8081
       MVTEC_DATA_PATH: /data/mvtec
       IMAGES_PER_SECOND: "2.0"
     volumes:
@@ -236,6 +246,7 @@ services:
     image: prom/prometheus:v2.54.1
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules
     ports:
       - "9090:9090"
     networks:
@@ -265,6 +276,19 @@ services:
     networks:
       - factorymind
 
+  # Ships the logs of all containers to Loki
+  promtail:
+    image: grafana/promtail:3.2.0
+    command: -config.file=/etc/promtail/config.yaml
+    depends_on:
+      - loki
+    volumes:
+      - ./monitoring/promtail/promtail-config.yaml:/etc/promtail/config.yaml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - factorymind
+
+  # Runs, but no service sends traces to it yet
   tempo:
     image: grafana/tempo:2.6.0
     command: -config.file=/etc/tempo.yaml

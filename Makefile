@@ -10,7 +10,7 @@ build:
 	docker compose build
 
 up-infra:
-	docker compose up postgres redis kafka schema-registry localstack mlflow-server -d
+	docker compose up postgres redis kafka kafka-init schema-registry localstack mlflow-server -d
 
 test-api:
 	cd services/api-service && python -m pytest tests/ -v --cov=src
