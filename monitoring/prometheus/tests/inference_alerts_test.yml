@@ -1,0 +1,58 @@
+# promtool test rules monitoring/prometheus/tests/inference_alerts_test.yml
+rule_files:
+  - ../rules/inference_alerts.yml
+  - ../rules/system_alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # 100 inspections a minute: 40 defects, no error
+  - interval: 1m
+    input_series:
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="defect"}'
+        values: '0+40x40'
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="ok"}'
+        values: '0+60x40'
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="error"}'
+        values: '0x40'
+      - series: 'defect_detections_total{job="inference-service", defect_type="scratch"}'
+        values: '0+40x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HighDefectRate
+        exp_alerts:
+          - exp_labels: {severity: warning, service: inference-service}
+            exp_annotations:
+              summary: "Defect rate >30% over 10 minutes"
+              description: "Defect rate: 40%"
+      - eval_time: 30m
+        alertname: InferenceHighErrorRate
+        exp_alerts: []
+
+  # 1 error in 100 is under the limit of 5%
+  - interval: 1m
+    input_series:
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="ok"}'
+        values: '0+99x40'
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="error"}'
+        values: '0+1x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: InferenceHighErrorRate
+        exp_alerts: []
+
+  # 10 in 100 is over it
+  - interval: 1m
+    input_series:
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="ok"}'
+        values: '0+90x40'
+      - series: 'inference_requests_total{job="inference-service", model_name="ensemble", result="error"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: InferenceHighErrorRate
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Inference error rate >5%"
+              description: "Error rate: 10%"

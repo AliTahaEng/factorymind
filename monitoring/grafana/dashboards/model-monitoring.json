@@ -1,5 +1,5 @@
 {
-  "description": "Model version tracking, anomaly scores",
+  "description": "Requests per model and result",
   "editable": true,
   "id": null,
   "panels": [

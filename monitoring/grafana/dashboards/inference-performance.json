@@ -12,9 +12,9 @@
       "title": "Inference Latency (p50/p95/p99)",
       "type": "timeseries",
       "targets": [
-        {"expr": "histogram_quantile(0.50, rate(inference_latency_seconds_bucket[5m]))", "legendFormat": "p50"},
-        {"expr": "histogram_quantile(0.95, rate(inference_latency_seconds_bucket[5m]))", "legendFormat": "p95"},
-        {"expr": "histogram_quantile(0.99, rate(inference_latency_seconds_bucket[5m]))", "legendFormat": "p99"}
+        {"expr": "histogram_quantile(0.50, sum by (le) (rate(inference_latency_seconds_bucket{model_name=\"ensemble\"}[5m])))", "legendFormat": "p50"},
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(inference_latency_seconds_bucket{model_name=\"ensemble\"}[5m])))", "legendFormat": "p95"},
+        {"expr": "histogram_quantile(0.99, sum by (le) (rate(inference_latency_seconds_bucket{model_name=\"ensemble\"}[5m])))", "legendFormat": "p99"}
       ]
     },
     {
@@ -24,7 +24,7 @@
       "id": 2,
       "title": "Defect Rate",
       "type": "timeseries",
-      "targets": [{"expr": "rate(defect_detections_total[5m]) / rate(inference_requests_total[5m])", "legendFormat": "Defect Rate"}]
+      "targets": [{"expr": "sum(rate(inference_requests_total{model_name=\"ensemble\",result=\"defect\"}[5m])) / sum(rate(inference_requests_total{model_name=\"ensemble\"}[5m]))", "legendFormat": "Defect Rate"}]
     }
   ],
   "schemaVersion": 38,

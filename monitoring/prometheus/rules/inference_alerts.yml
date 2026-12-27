@@ -2,7 +2,7 @@ groups:
   - name: inference_service_alerts
     rules:
       - alert: HighInferenceLatency
-        expr: histogram_quantile(0.95, rate(inference_latency_seconds_bucket[5m])) > 2.0
+        expr: histogram_quantile(0.95, sum by (le) (rate(inference_latency_seconds_bucket{model_name="ensemble"}[5m]))) > 2.0
         for: 5m
         labels:
           severity: warning
@@ -12,7 +12,9 @@ groups:
           description: "p95 latency is {{ $value | humanizeDuration }}"
 
       - alert: HighDefectRate
-        expr: rate(defect_detections_total[10m]) / rate(inference_requests_total[10m]) > 0.3
+        expr: >-
+          sum(rate(inference_requests_total{model_name="ensemble",result="defect"}[10m]))
+          / sum(rate(inference_requests_total{model_name="ensemble"}[10m])) > 0.3
         for: 10m
         labels:
           severity: warning
@@ -41,7 +43,9 @@ groups:
           description: "Lag: {{ $value }} messages"
 
       - alert: InferenceHighErrorRate
-        expr: rate(inference_requests_total{result="error"}[5m]) / rate(inference_requests_total[5m]) > 0.05
+        expr: >-
+          sum(rate(inference_requests_total{model_name="ensemble",result="error"}[5m]))
+          / sum(rate(inference_requests_total{model_name="ensemble"}[5m])) > 0.05
         for: 5m
         labels:
           severity: critical
