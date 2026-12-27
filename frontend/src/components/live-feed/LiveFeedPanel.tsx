@@ -52,7 +52,8 @@ export function LiveFeedPanel() {
                   <span className="text-xs font-semibold text-gray-700">
                     {event.inspection_id.slice(0, 8)}…
                   </span>
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-gray-500">{event.camera_id}</span>
+                  <span className="text-xs text-gray-500">
                     {new Date(event.timestamp).toLocaleTimeString()}
                   </span>
                 </div>

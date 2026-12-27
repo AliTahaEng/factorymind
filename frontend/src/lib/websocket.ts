@@ -1,5 +1,5 @@
 type MessageCallback = (data: unknown) => void;
-type ErrorCallback = (error: Event) => void;
+type StatusCallback = (isConnected: boolean) => void;
 
 const BASE_DELAY = 1000; // 1s
 const MAX_DELAY = 30000; // 30s
@@ -8,7 +8,7 @@ export class WebSocketManager {
   private ws: WebSocket | null = null;
   private token: string | null = null;
   private messageCallbacks: MessageCallback[] = [];
-  private errorCallbacks: ErrorCallback[] = [];
+  private statusCallbacks: StatusCallback[] = [];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private shouldReconnect = false;
@@ -27,6 +27,8 @@ export class WebSocketManager {
       this.reconnectTimer = null;
     }
     if (this.ws) {
+      // Its late onclose would otherwise reconnect beside the next connection
+      this.ws.onclose = null;
       this.ws.close();
       this.ws = null;
     }
@@ -39,22 +41,23 @@ export class WebSocketManager {
     };
   }
 
-  onError(cb: ErrorCallback): () => void {
-    this.errorCallbacks.push(cb);
+  onStatus(cb: StatusCallback): () => void {
+    this.statusCallbacks.push(cb);
     return () => {
-      this.errorCallbacks = this.errorCallbacks.filter((fn) => fn !== cb);
+      this.statusCallbacks = this.statusCallbacks.filter((fn) => fn !== cb);
     };
   }
 
   private _open(): void {
     if (!this.token) return;
     const wsBase = process.env.NEXT_PUBLIC_WS_URL ?? 'ws://localhost:8000';
-    const url = `${wsBase}/ws/live-feed?token=${this.token}`;
-    const ws = new WebSocket(url);
+    // A browser cannot set headers on a WebSocket, and a token in the URL ends up in logs
+    const ws = new WebSocket(`${wsBase}/ws/live-feed`, ['bearer', this.token]);
     this.ws = ws;
 
     ws.onopen = () => {
       this.attempt = 0;
+      this.statusCallbacks.forEach((cb) => cb(true));
     };
 
     ws.onmessage = (event) => {
@@ -66,12 +69,9 @@ export class WebSocketManager {
       }
     };
 
-    ws.onerror = (event) => {
-      this.errorCallbacks.forEach((cb) => cb(event));
-    };
-
     ws.onclose = () => {
       this.ws = null;
+      this.statusCallbacks.forEach((cb) => cb(false));
       if (this.shouldReconnect) {
         const delay = Math.min(BASE_DELAY * 2 ** this.attempt, MAX_DELAY);
         this.attempt += 1;

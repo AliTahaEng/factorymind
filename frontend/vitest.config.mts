@@ -7,6 +7,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],
+    setupFiles: ['tests/setup.ts'],
     // Newer Node versions bring a localStorage of their own, which hides the one of jsdom
     execArgv: ['--no-experimental-webstorage'],
   },

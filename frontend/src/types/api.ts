@@ -81,6 +81,7 @@ export interface ModelVersion extends ModelPerformance {
 export interface LiveFeedEvent {
   image_id: string;
   inspection_id: string;
+  camera_id: string;
   defect_detected: boolean;
   defect_type: string | null;
   confidence: number;
