@@ -10,6 +10,7 @@ import type {
 } from '@/types/api';
 
 const TOKEN_KEY = 'factorymind_token';
+const LOGIN_PATH = '/api/v1/auth/login';
 
 const apiClient: AxiosInstance = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000',
@@ -27,11 +28,12 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on 401
+// Auto-logout on 401, but a refused sign-in stays on its form, which says why
 apiClient.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401 && typeof window !== 'undefined') {
+    const isSignIn = error.config?.url === LOGIN_PATH;
+    if (error.response?.status === 401 && !isSignIn && typeof window !== 'undefined') {
       localStorage.removeItem(TOKEN_KEY);
       window.location.href = '/login';
     }
@@ -40,7 +42,7 @@ apiClient.interceptors.response.use(
 );
 
 export async function login(username: string, password: string): Promise<AuthResponse> {
-  const res = await apiClient.post<AuthResponse>('/api/v1/auth/login', { username, password });
+  const res = await apiClient.post<AuthResponse>(LOGIN_PATH, { username, password });
   return res.data;
 }
 
