@@ -1,8 +1,7 @@
--- Mart: daily defect rates by camera and product category
+-- Mart: daily defect rates by camera
 SELECT
     inspection_date,
     camera_id,
-    product_category,
     COUNT(*)                                        AS total_inspections,
     SUM(CASE WHEN is_defective THEN 1 ELSE 0 END)  AS defective_count,
     ROUND(
@@ -14,5 +13,5 @@ SELECT
     MAX(anomaly_score)                              AS max_anomaly_score,
     NOW()                                           AS refreshed_at
 FROM {{ ref('int_inspections_with_defects') }}
-GROUP BY inspection_date, camera_id, product_category
+GROUP BY inspection_date, camera_id
 ORDER BY inspection_date DESC, defect_rate_pct DESC

@@ -2,9 +2,9 @@
 SELECT
     i.inspection_id,
     i.camera_id,
-    i.product_category,
     i.is_defective,
     i.anomaly_score,
+    i.model_version,
     i.inspected_at,
     i.inspection_date,
     i.inspection_hour,
@@ -15,6 +15,6 @@ SELECT
 FROM {{ ref('stg_inspections') }} i
 LEFT JOIN {{ ref('stg_defect_detections') }} d ON i.inspection_id = d.inspection_id
 GROUP BY
-    i.inspection_id, i.camera_id, i.product_category,
-    i.is_defective, i.anomaly_score, i.inspected_at,
+    i.inspection_id, i.camera_id,
+    i.is_defective, i.anomaly_score, i.model_version, i.inspected_at,
     i.inspection_date, i.inspection_hour

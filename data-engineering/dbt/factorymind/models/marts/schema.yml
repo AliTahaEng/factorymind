@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: mart_daily_defect_rates
-    description: "Daily defect rates aggregated by camera and product category"
+    description: "Daily defect rates aggregated by camera"
     columns:
       - name: inspection_date
         tests:
@@ -13,8 +13,8 @@ models:
       - name: defect_rate_pct
         description: "Defect rate as a percentage (0-100)"
 
-  - name: mart_model_performance
-    description: "Daily model performance metrics"
+  - name: mart_model_activity
+    description: "What each model version reported, by day"
     columns:
       - name: inspection_date
         tests:

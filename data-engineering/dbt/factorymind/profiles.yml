@@ -3,8 +3,8 @@ factorymind:
   outputs:
     dev:
       type: postgres
-      host: "{{ env_var('PGHOST', 'postgres') }}"
-      port: "{{ env_var('PGPORT', '5432') | int }}"
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5435') | int }}"
       dbname: "{{ env_var('PGDATABASE', 'factorymind') }}"
       user: "{{ env_var('PGUSER', 'factorymind') }}"
       password: "{{ env_var('PGPASSWORD', 'secret') }}"

@@ -2,13 +2,12 @@ version: 2
 
 sources:
   - name: factorymind
-    database: factorymind
     schema: public
     tables:
       - name: inspections
-        description: "Raw inspection records from the conveyor belt"
+        description: "Inspections, written by the api-service from Kafka"
         columns:
-          - name: id
+          - name: inspection_id
             tests:
               - unique
               - not_null
@@ -18,8 +17,6 @@ sources:
           - name: inspected_at
             tests:
               - not_null
-      - name: defect_detection_records
-        description: "Individual defect detections per inspection"
 
 models:
   - name: stg_inspections
@@ -30,7 +27,7 @@ models:
           - unique
           - not_null
   - name: stg_defect_detections
-    description: "Cleaned defect detection records"
+    description: "One row per bounding box of an inspection"
     columns:
       - name: detection_id
         tests:

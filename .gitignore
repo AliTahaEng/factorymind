@@ -56,3 +56,9 @@ wandb/
 
 # Worktrees
 .worktrees/
+
+# dbt
+dbt_packages/
+.user.yml
+**/dbt/*/target/
+**/dbt/*/logs/

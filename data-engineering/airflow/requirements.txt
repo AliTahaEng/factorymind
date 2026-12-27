@@ -5,7 +5,8 @@ fastavro==1.9.7
 mlflow==2.16.2
 dvc[s3]==3.55.2
 great-expectations==0.18.21
-dbt-postgres==1.8.7
+dbt-core==1.8.9
+dbt-postgres==1.8.2
 numpy==1.26.4
 scikit-learn==1.5.2
 boto3==1.35.36

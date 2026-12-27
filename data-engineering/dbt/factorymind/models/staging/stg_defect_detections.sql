@@ -1,14 +1,12 @@
--- Staging model: clean defect detection records
+-- Staging model: one row per bounding box; the coordinates are fractions of the frame
 SELECT
-    id::uuid                AS detection_id,
-    inspection_id::uuid,
-    defect_type,
-    confidence::float,
-    bbox_x::float           AS x,
-    bbox_y::float           AS y,
-    bbox_w::float           AS w,
-    bbox_h::float           AS h,
-    model_version,
-    created_at::timestamptz
-FROM {{ source('factorymind', 'defect_detection_records') }}
-WHERE inspection_id IS NOT NULL
+    i.inspection_id || '-' || box.position  AS detection_id,
+    i.inspection_id,
+    box.value ->> 'label'                   AS defect_type,
+    (box.value ->> 'confidence')::float     AS confidence,
+    (box.value ->> 'x')::float              AS x,
+    (box.value ->> 'y')::float              AS y,
+    (box.value ->> 'w')::float              AS w,
+    (box.value ->> 'h')::float              AS h
+FROM {{ source('factorymind', 'inspections') }} i
+CROSS JOIN LATERAL json_array_elements(i.bounding_boxes) WITH ORDINALITY AS box (value, position)
