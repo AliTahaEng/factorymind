@@ -12,6 +12,16 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { getDefectRates } from '@/lib/api';
 
+/** The API sends one point per hour, in UTC. */
+export function hourLabel(period: string): string {
+  return new Date(period).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function DefectRateChart() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['defect-rates'],
@@ -44,13 +54,13 @@ export function DefectRateChart() {
   }
 
   const chartData = data.map((d) => ({
-    date: typeof d.period === 'string' ? d.period.slice(0, 10) : String(d.period),
+    date: hourLabel(d.period),
     defect_rate: parseFloat((d.defect_rate_pct ?? 0).toFixed(2)),
   }));
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 text-sm font-semibold text-gray-800">Defect Rate Over Time</h2>
+      <h2 className="mb-4 text-sm font-semibold text-gray-800">Defect Rate per Hour, Last 7 Days</h2>
       <ResponsiveContainer width="100%" height={280}>
         <AreaChart data={chartData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
           <defs>
@@ -62,6 +72,7 @@ export function DefectRateChart() {
           <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
           <XAxis
             dataKey="date"
+            minTickGap={24}
             tick={{ fontSize: 11, fill: '#6b7280' }}
             tickLine={false}
             axisLine={{ stroke: '#e5e7eb' }}
@@ -87,6 +98,7 @@ export function DefectRateChart() {
             stroke="#ef4444"
             strokeWidth={2}
             fill="url(#defectGradient)"
+            dot={chartData.length === 1}
           />
         </AreaChart>
       </ResponsiveContainer>
