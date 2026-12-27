@@ -8,7 +8,10 @@ interface AuthState {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
+  /** False until restore() has read the saved token: the server cannot know it. */
+  isRestored: boolean;
   isLoading: boolean;
+  restore: () => void;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   fetchMe: () => Promise<void>;
@@ -16,9 +19,16 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  token: typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null,
-  isAuthenticated: typeof window !== 'undefined' ? !!localStorage.getItem(TOKEN_KEY) : false,
+  token: null,
+  isAuthenticated: false,
+  isRestored: false,
   isLoading: false,
+
+  // Called in an effect, after the first render, which must equal the server's
+  restore: () => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    set({ token, isAuthenticated: !!token, isRestored: true });
+  },
 
   login: async (username, password) => {
     set({ isLoading: true });
@@ -27,7 +37,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       if (typeof window !== 'undefined') {
         localStorage.setItem(TOKEN_KEY, auth.access_token);
       }
-      set({ token: auth.access_token, isAuthenticated: true, isLoading: false });
+      set({ token: auth.access_token, isAuthenticated: true, isRestored: true, isLoading: false });
     } catch (err) {
       set({ isLoading: false });
       throw err;

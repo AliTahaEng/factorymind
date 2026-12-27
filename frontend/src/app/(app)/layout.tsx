@@ -60,8 +60,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { isAuthenticated, user, logout } = useAuth();
   const fetchMe = useAuthStore((s) => s.fetchMe);
+  const isRestored = useAuthStore((s) => s.isRestored);
+  const restore = useAuthStore((s) => s.restore);
+
+  useEffect(() => restore(), [restore]);
 
   useEffect(() => {
+    if (!isRestored) return;
     if (!isAuthenticated) {
       router.replace('/login');
       return;
@@ -69,7 +74,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!user) {
       fetchMe();
     }
-  }, [isAuthenticated, user, router, fetchMe]);
+  }, [isRestored, isAuthenticated, user, router, fetchMe]);
 
   if (!isAuthenticated) return null;
 
