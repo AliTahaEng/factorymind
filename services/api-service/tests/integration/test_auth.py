@@ -63,3 +63,11 @@ async def test_changing_the_password(client, sign_in):
     assert await change("correct-horse", "short") == 422
     assert await change("correct-horse", "battery-staple") == 204
     assert (await login("correct-horse"), await login("battery-staple")) == (401, 200)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("username, password", [("no\0body", "wrong"), ("viewer", "wr\0ng")])
+async def test_a_zero_byte_is_refused_before_it_reaches_the_database(client, sign_in, username, password):
+    await sign_in("viewer")
+    response = await client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    assert response.status_code == 422

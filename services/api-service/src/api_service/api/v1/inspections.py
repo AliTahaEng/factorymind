@@ -1,6 +1,7 @@
 """Inspection history endpoints."""
 from fastapi import APIRouter, HTTPException, Query, Depends, Response
 from api_service.schemas.inspection import InspectionRead, InspectionList
+from api_service.schemas.text import Text
 from api_service.container import get_container
 from api_service.api.deps import get_current_user
 
@@ -9,9 +10,9 @@ router = APIRouter(prefix="/inspections", tags=["inspections"])
 
 @router.get("", response_model=InspectionList)
 async def list_inspections(
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2**31 - 1),  # times page_size it still fits the bigint of OFFSET
     page_size: int = Query(50, ge=1, le=200),
-    search: str | None = Query(None, max_length=128, description="Part of an ID, a camera or a defect type"),
+    search: Text | None = Query(None, max_length=128, description="Part of an ID, a camera or a defect type"),
     current_user: dict = Depends(get_current_user),
 ):
     container = get_container()
@@ -30,7 +31,7 @@ async def list_inspections(
 
 @router.get("/{inspection_id}", response_model=InspectionRead)
 async def get_inspection(
-    inspection_id: str,
+    inspection_id: Text,
     current_user: dict = Depends(get_current_user),
 ):
     container = get_container()
@@ -45,7 +46,7 @@ async def get_inspection(
 
 @router.get("/{inspection_id}/frame", response_class=Response, responses={200: {"content": {"image/jpeg": {}}}})
 async def get_frame(
-    inspection_id: str,
+    inspection_id: Text,
     current_user: dict = Depends(get_current_user),
 ):
     """The frame that was inspected, passed through so that the bucket stays private."""

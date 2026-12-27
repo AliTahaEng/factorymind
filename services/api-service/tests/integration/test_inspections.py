@@ -59,3 +59,17 @@ async def test_search_matches_id_camera_and_defect_type(client, sign_in, add, se
 @pytest.mark.asyncio
 async def test_inspections_need_a_token(client):
     assert (await client.get("/api/v1/inspections")).status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["?search=%00", "?search=cam%00era", f"?page={2**63}", "/ins%00", "/ins%00/frame"])
+async def test_a_value_the_database_cannot_take_is_the_callers_error(client, sign_in, path):
+    response = await client.get(f"/api/v1/inspections{path}", headers=await sign_in("viewer"))
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_a_page_beyond_the_last_is_empty(client, sign_in, add):
+    await add(_inspection(0))
+    response = await client.get(f"/api/v1/inspections?page={2**31 - 1}&page_size=200", headers=await sign_in("viewer"))
+    assert (response.status_code, response.json()["items"], response.json()["total"]) == (200, [], 1)

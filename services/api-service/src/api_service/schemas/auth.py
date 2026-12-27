@@ -2,11 +2,12 @@
 from pydantic import BaseModel, Field
 
 from api_service.models.db_models import UserRole
+from api_service.schemas.text import Text
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    username: Text
+    password: Text
 
 
 class TokenResponse(BaseModel):
