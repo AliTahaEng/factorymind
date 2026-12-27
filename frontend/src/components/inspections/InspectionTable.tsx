@@ -1,16 +1,26 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useInspections } from '@/hooks/useInspections';
 
 export function InspectionTable() {
   const router = useRouter();
-  const { inspections, total, page, setPage, isLoading } = useInspections(1, 20);
+  const { inspections, total, page, setPage, typed, setTyped, isLoading, isError } = useInspections(1, 20);
   const pageSize = 20;
   const totalPages = Math.ceil(total / pageSize);
 
   return (
     <div className="flex flex-col gap-4">
+      <input
+        type="search"
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        maxLength={128}
+        aria-label="Search inspections"
+        placeholder="Search by ID, camera or defect type"
+        className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 placeholder-gray-500 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      />
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -33,6 +43,12 @@ export function InspectionTable() {
                     Loading inspections…
                   </td>
                 </tr>
+              ) : isError ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-sm text-red-600">
+                    Failed to load inspections.
+                  </td>
+                </tr>
               ) : inspections.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-10 text-center text-sm text-gray-400">
@@ -47,7 +63,13 @@ export function InspectionTable() {
                     onClick={() => router.push(`/inspections/${inspection.inspection_id}`)}
                   >
                     <td className="px-4 py-3 font-mono text-xs text-gray-500">
-                      {inspection.inspection_id.slice(0, 8)}…
+                      <Link
+                        href={`/inspections/${inspection.inspection_id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:text-blue-700 hover:underline"
+                      >
+                        {inspection.inspection_id.slice(0, 8)}…
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-700">{inspection.camera_id}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-600">

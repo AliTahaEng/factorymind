@@ -59,9 +59,13 @@ export async function getMe(): Promise<User> {
   return res.data;
 }
 
-export async function getInspections(page = 1, size = 20): Promise<InspectionList> {
+export async function getInspections(
+  page = 1,
+  size = 20,
+  search = ''
+): Promise<InspectionList> {
   const res = await apiClient.get<InspectionList>('/api/v1/inspections', {
-    params: { page, page_size: size },
+    params: { page, page_size: size, ...(search && { search }) },
   });
   return res.data;
 }
