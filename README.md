@@ -43,7 +43,7 @@ The simulator replays pictures from an MVTec AD folder (`<category>/train|test/<
 | The three models | **Stub**: `FakeTritonAdapter` never looks at the picture. It draws random scores and, for a defect, always the same box |
 | Triton adapter | Written, never run against a server. It reads one number per model, no boxes |
 | Frames | Works: kept in S3 (LocalStack), served by the API to signed-in users |
-| Dashboard | Works: figures of the day, live feed over a WebSocket that checks the token, search, and the bounding boxes drawn on a canvas over the frame |
+| Dashboard | Works: figures of the day, live feed over a WebSocket that checks the token and ends with it, search, and the bounding boxes drawn on a canvas over the frame |
 | API | Works: FastAPI, async SQLAlchemy, Alembic, JWT with roles, rate limit per client address (behind a proxy, set `FORWARDED_ALLOW_IPS`), audit log |
 | Model registry page | Works on its own table (promote, roll back); nothing fills it, so it starts empty |
 | Metrics | Works: both services export to Prometheus; four Grafana dashboards; the alert rules have tests, but no Alertmanager sends them anywhere |

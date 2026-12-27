@@ -3,6 +3,7 @@ import asyncio
 import io
 import json
 import logging
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -21,16 +22,20 @@ router = APIRouter(tags=["websocket"])
 # ["bearer", <token>]: in the URL the token would end up in every access log.
 _SUBPROTOCOL = "bearer"
 
+# How often an open feed asks whether its token has been revoked
+_RECHECK_SECONDS = 30.0
 
-async def _is_signed_in(websocket: WebSocket) -> bool:
+
+async def _next_check(websocket: WebSocket) -> float | None:
+    """When to look at the client's token again: at its expiry at the latest. None: refuse the client now."""
     offered = websocket.scope.get("subprotocols", [])
     if len(offered) != 2 or offered[0] != _SUBPROTOCOL:
-        return False
+        return None
     try:
-        await get_container().auth_service.verify_token(offered[1])
+        payload = await get_container().auth_service.verify_token(offered[1])
     except JWTError:
-        return False
-    return True
+        return None
+    return min(time.time() + _RECHECK_SECONDS, payload["exp"])
 
 
 async def _until_closed(websocket: WebSocket) -> None:
@@ -57,7 +62,8 @@ def _event(value: bytes) -> str:
 
 @router.websocket("/ws/live-feed")
 async def live_feed(websocket: WebSocket):
-    if not await _is_signed_in(websocket):
+    check_at = await _next_check(websocket)
+    if check_at is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     await websocket.accept(subprotocol=_SUBPROTOCOL)
@@ -75,6 +81,11 @@ async def live_feed(websocket: WebSocket):
     ACTIVE_WEBSOCKET_CONNECTIONS.inc()
     try:
         while not closed.done():
+            if time.time() >= check_at:
+                check_at = await _next_check(websocket)
+                if check_at is None:
+                    await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                    break
             msg = await loop.run_in_executor(kafka, consumer.poll, 0.5)
             if msg is None or msg.error():
                 continue

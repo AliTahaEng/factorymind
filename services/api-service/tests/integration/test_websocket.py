@@ -1,4 +1,5 @@
 """The live feed: who may listen, what is sent, and that it ends with the client."""
+import asyncio
 import io
 import threading
 import time
@@ -91,3 +92,30 @@ def test_a_signed_in_client_receives_results_and_leaving_ends_the_feed(container
     while not consumers[0].closed:
         assert time.monotonic() < deadline, "the consumer outlived its client"
         time.sleep(0.05)
+
+
+def _seconds_until_closed(feed, limit: float) -> float:
+    """Read on until the server closes the feed for want of a valid token."""
+    start = time.monotonic()
+    with pytest.raises(WebSocketDisconnect) as ended:
+        while time.monotonic() - start < limit:
+            feed.receive_json()
+    assert ended.value.code == 1008
+    return time.monotonic() - start
+
+
+def test_the_feed_ends_when_its_token_expires(container, stream):
+    container.settings.jwt_access_token_expire_minutes = 8 / 60
+    token, _ = container.auth_service.create_access_token("user-1", "viewer")
+    with TestClient(create_app()).websocket_connect("/ws/live-feed", ["bearer", token]) as feed:
+        assert feed.receive_json()["inspection_id"] == "ins-9"
+        assert _seconds_until_closed(feed, limit=15) < 10
+
+
+def test_the_feed_ends_when_its_user_signs_out(container, stream, monkeypatch):
+    monkeypatch.setattr(live_feed_module, "_RECHECK_SECONDS", 0.5, raising=False)
+    token, _ = container.auth_service.create_access_token("user-1", "viewer")
+    with TestClient(create_app()).websocket_connect("/ws/live-feed", ["bearer", token]) as feed:
+        assert feed.receive_json()["inspection_id"] == "ins-9"
+        asyncio.run(container.auth_service.logout(token))
+        assert _seconds_until_closed(feed, limit=10) < 5
