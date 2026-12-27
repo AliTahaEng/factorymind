@@ -71,3 +71,16 @@ async def test_a_zero_byte_is_refused_before_it_reaches_the_database(client, sig
     await sign_in("viewer")
     response = await client.post("/api/v1/auth/login", json={"username": username, "password": password})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_an_email_belongs_to_one_user(client, sign_in):
+    headers = await sign_in("admin")
+    codes = [
+        (await client.post("/api/v1/auth/register", json={**NEW_USER, **who}, headers=headers)).status_code
+        for who in (
+            {"username": "eve", "email": "eve@example.com"}, {"username": "eva", "email": "eve@example.com"},
+            {"username": "ann", "email": ""}, {"username": "bob", "email": ""},
+        )
+    ]
+    assert codes == [201, 409, 201, 201]

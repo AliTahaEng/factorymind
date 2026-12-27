@@ -86,10 +86,12 @@ async def register(req: UserCreate, current_user: dict = Depends(require_admin))
         existing = await session.execute(select(User).where(User.username == req.username))
         if existing.scalar_one_or_none():
             raise HTTPException(status_code=409, detail="Username already exists")
+        if req.email and await session.scalar(select(User.id).where(User.email == req.email)):
+            raise HTTPException(status_code=409, detail="Email already exists")
         user = User(
             username=req.username,
             hashed_password=container.auth_service.hash_password(req.password),
-            email=req.email,
+            email=req.email or None,
             role=req.role.value,
         )
         session.add(user)
