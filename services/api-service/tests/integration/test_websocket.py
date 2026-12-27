@@ -5,22 +5,12 @@ import time
 
 import fastavro
 import pytest
-from confluent_kafka import Producer
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from api_service.api.v1 import websocket as live_feed_module
 from api_service.main import create_app
 from api_service.services.result_ingestion_service import RESULT_SCHEMA
-
-
-@pytest.fixture
-def broker(container):
-    """The mock broker that ships inside librdkafka."""
-    producer = Producer({"test.mock.num.brokers": "1", "bootstrap.servers": "unused"})
-    address = next(iter(producer.list_topics(timeout=5).brokers.values()))
-    container.settings.kafka_bootstrap_servers = f"{address.host}:{address.port}"
-    yield producer
 
 
 @pytest.fixture

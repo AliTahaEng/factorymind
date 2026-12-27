@@ -2,6 +2,7 @@
 import os
 
 import pytest
+from confluent_kafka import Producer
 from httpx import ASGITransport, AsyncClient
 
 from api_service import container as _container_module
@@ -50,6 +51,15 @@ async def container(tmp_path, reset_container):
     _container_module._container = container
     yield container
     await container._engine.dispose()
+
+
+@pytest.fixture
+def broker(container):
+    """The mock broker that ships inside librdkafka."""
+    producer = Producer({"test.mock.num.brokers": "1", "bootstrap.servers": "unused"})
+    address = next(iter(producer.list_topics(timeout=5).brokers.values()))
+    container.settings.kafka_bootstrap_servers = f"{address.host}:{address.port}"
+    yield producer
 
 
 @pytest.fixture

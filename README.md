@@ -113,7 +113,7 @@ pip install -r tests/requirements.txt
 make test-e2e
 ```
 
-The unit and integration tests need no container. One test of the API needs Postgres and is skipped without `TEST_DATABASE_URL`; CI sets it.
+The unit and integration tests need no container. A few tests of the API need Postgres and are skipped without `TEST_DATABASE_URL`; CI sets it.
 
 ## Next
 
