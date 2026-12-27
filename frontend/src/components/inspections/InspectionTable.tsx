@@ -71,7 +71,7 @@ export function InspectionTable() {
                         {inspection.inspection_id.slice(0, 8)}…
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-700">{inspection.camera_id}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">{inspection.camera_id}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-600">
                       {new Date(inspection.inspected_at).toLocaleString()}
                     </td>

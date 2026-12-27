@@ -72,7 +72,7 @@ export default function DashboardPage() {
         <StatCard
           label="Avg Latency"
           value={avgTime === null ? '—' : `${avgTime.toFixed(0)} ms`}
-          sub="Per inspection, all three models"
+          sub="Per inspection"
         />
       </div>
 
