@@ -60,7 +60,7 @@ export default function SettingsPage() {
             {[
               { label: 'User ID', value: user.id },
               { label: 'Username', value: user.username },
-              { label: 'Email', value: user.email },
+              { label: 'Email', value: user.email ?? '—' },
               {
                 label: 'Role',
                 value: (

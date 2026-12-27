@@ -23,6 +23,8 @@ node_modules/
 .next/
 out/
 .turbo/
+next-env.d.ts
+*.tsbuildinfo
 
 # ML / DVC
 *.pt
@@ -39,9 +41,6 @@ out/
 *.tfstate.backup
 *.tfvars
 !*.tfvars.example
-
-# Docker
-.dockerignore
 
 # IDE
 .vscode/

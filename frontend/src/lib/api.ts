@@ -83,8 +83,8 @@ export async function getModels(): Promise<ModelVersion[]> {
   return res.data;
 }
 
-export async function promoteModel(name: string): Promise<void> {
-  await apiClient.post(`/api/v1/models/${name}/promote`);
+export async function promoteModel(name: string, version: string): Promise<void> {
+  await apiClient.post(`/api/v1/models/${name}/promote`, null, { params: { version } });
 }
 
 export async function rollbackModel(name: string): Promise<void> {

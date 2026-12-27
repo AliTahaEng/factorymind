@@ -41,7 +41,7 @@ export default function ModelsPage() {
       {models && models.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {models.map((model) => (
-            <ModelVersionCard key={`${model.name}-${model.version}`} model={model} />
+            <ModelVersionCard key={model.id} model={model} />
           ))}
         </div>
       )}

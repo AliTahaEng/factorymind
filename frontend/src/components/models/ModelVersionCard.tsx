@@ -4,23 +4,23 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { promoteModel, rollbackModel } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
-import type { ModelVersion } from '@/types/api';
+import type { ModelStatus, ModelVersion } from '@/types/api';
 
 interface ModelVersionCardProps {
   model: ModelVersion;
 }
 
-function StageBadge({ stage }: { stage: ModelVersion['stage'] }) {
-  const styles: Record<ModelVersion['stage'], string> = {
+function StatusBadge({ status }: { status: ModelStatus }) {
+  const styles: Record<ModelStatus, string> = {
     production: 'bg-green-100 text-green-800 border-green-300',
     staging: 'bg-yellow-100 text-yellow-800 border-yellow-300',
     archived: 'bg-gray-100 text-gray-500 border-gray-300',
   };
   return (
     <span
-      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${styles[stage]}`}
+      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${styles[status]}`}
     >
-      {stage}
+      {status}
     </span>
   );
 }
@@ -28,7 +28,12 @@ function StageBadge({ stage }: { stage: ModelVersion['stage'] }) {
 export function ModelVersionCard({ model }: ModelVersionCardProps) {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
-  const isAdmin = user?.role === 'admin';
+  // The API lets the same two roles promote and roll back
+  const mayManage = user?.role === 'admin' || user?.role === 'operator';
+  const metrics = [
+    ['Accuracy', model.accuracy],
+    ['F1 score', model.f1_score],
+  ].filter((entry): entry is [string, number] => entry[1] !== null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +41,7 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
     setIsLoading(true);
     setError(null);
     try {
-      await promoteModel(model.name);
+      await promoteModel(model.model_name, model.version);
       await queryClient.invalidateQueries({ queryKey: ['models'] });
     } catch {
       setError('Promote failed');
@@ -49,10 +54,10 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
     setIsLoading(true);
     setError(null);
     try {
-      await rollbackModel(model.name);
+      await rollbackModel(model.model_name);
       await queryClient.invalidateQueries({ queryKey: ['models'] });
     } catch {
-      setError('Rollback failed');
+      setError('Rollback failed: there may be no earlier version to go back to');
     } finally {
       setIsLoading(false);
     }
@@ -63,10 +68,10 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-gray-800">{model.name}</h3>
+          <h3 className="text-sm font-semibold text-gray-800">{model.model_name}</h3>
           <p className="mt-0.5 font-mono text-xs text-gray-500">v{model.version}</p>
         </div>
-        <StageBadge stage={model.stage} />
+        <StatusBadge status={model.status} />
       </div>
 
       {/* Metadata */}
@@ -75,14 +80,14 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
       </div>
 
       {/* Metrics */}
-      {model.metrics && Object.keys(model.metrics).length > 0 && (
+      {metrics.length > 0 && (
         <div className="rounded-lg bg-gray-50 p-3">
           <p className="mb-2 text-xs font-semibold uppercase text-gray-400">Metrics</p>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-            {Object.entries(model.metrics).map(([k, v]) => (
+            {metrics.map(([k, v]) => (
               <div key={k} className="flex justify-between">
                 <dt className="text-xs text-gray-500">{k}</dt>
-                <dd className="text-xs font-medium text-gray-700">{v}</dd>
+                <dd className="text-xs font-medium text-gray-700">{(v * 100).toFixed(1)}%</dd>
               </div>
             ))}
           </dl>
@@ -92,10 +97,10 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
       {/* Error */}
       {error && <p className="text-xs text-red-600">{error}</p>}
 
-      {/* Actions (admin only) */}
-      {isAdmin && (
+      {/* Actions */}
+      {mayManage && (
         <div className="flex gap-2 pt-1">
-          {model.stage !== 'production' && (
+          {model.status !== 'production' && (
             <button
               onClick={handlePromote}
               disabled={isLoading}
@@ -104,7 +109,7 @@ export function ModelVersionCard({ model }: ModelVersionCardProps) {
               Promote
             </button>
           )}
-          {model.stage === 'production' && (
+          {model.status === 'production' && (
             <button
               onClick={handleRollback}
               disabled={isLoading}

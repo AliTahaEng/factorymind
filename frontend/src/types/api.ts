@@ -2,7 +2,7 @@
 export interface User {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   role: 'admin' | 'operator' | 'viewer';
   is_active: boolean;
 }
@@ -57,22 +57,23 @@ export interface DefectRate {
   defect_rate_pct: number | null;
 }
 
+/** Matches a row of backend ModelPerformanceSummary: the model_versions table */
 export interface ModelPerformance {
-  model_name?: string;
-  version?: string;
-  accuracy?: number;
-  f1_score?: number;
-  avg_latency_ms?: number;
-  [key: string]: unknown;
+  model_name: string;
+  version: string;
+  status: ModelStatus;
+  accuracy: number | null;
+  f1_score: number | null;
+  promoted_at: string | null;
+  created_at: string;
 }
 
 // ── Models ───────────────────────────────────────────────────────────────────
-export interface ModelVersion {
-  name: string;
-  version: string;
-  stage: 'staging' | 'production' | 'archived';
-  created_at: string;
-  metrics?: Record<string, number>;
+export type ModelStatus = 'staging' | 'production' | 'archived';
+
+/** Matches an item of GET /api/v1/models */
+export interface ModelVersion extends ModelPerformance {
+  id: number;
 }
 
 // ── WebSocket live feed ──────────────────────────────────────────────────────
