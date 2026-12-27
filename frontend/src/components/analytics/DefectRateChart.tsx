@@ -23,10 +23,10 @@ export function hourLabel(period: string): string {
 }
 
 export function DefectRateChart() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['defect-rates'],
     queryFn: getDefectRates,
-    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 
   if (isLoading) {
@@ -37,7 +37,8 @@ export function DefectRateChart() {
     );
   }
 
-  if (isError || !data) {
+  // After a refetch that failed the last figures stay
+  if (!data) {
     return (
       <div className="flex h-64 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-sm text-red-600">
         Failed to load defect rate data.
