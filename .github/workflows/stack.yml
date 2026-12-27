@@ -1,0 +1,32 @@
+name: Whole stack
+
+# Started by hand: it brings up every container, streams frames and runs the end-to-end tests
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - run: make up
+      - run: make simulate
+
+      - name: Wait for the API
+        run: curl --fail --silent --retry 30 --retry-delay 3 --retry-all-errors http://localhost:8000/health
+
+      - run: pip install -r tests/requirements.txt
+      - run: make test-e2e
+
+      - name: Show the logs of a failed run
+        if: failure()
+        run: docker compose --profile simulation logs --tail 80
