@@ -2,7 +2,24 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { isAxiosError } from 'axios';
 import { useAuth } from '@/hooks/useAuth';
+
+function reason(error: unknown): string {
+  if (!isAxiosError(error)) return 'Sign-in failed. Please try again.';
+  switch (error.response?.status) {
+    case undefined:
+      return 'The server cannot be reached. Check the connection and try again.';
+    case 401:
+      return 'Invalid username or password. Please try again.';
+    case 403:
+      return 'This account is disabled.';
+    case 429:
+      return 'Too many attempts. Wait a minute and try again.';
+    default:
+      return 'The server could not sign you in. Please try again later.';
+  }
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,8 +34,8 @@ export default function LoginPage() {
     try {
       await login(username, password);
       router.push('/dashboard');
-    } catch {
-      setError('Invalid username or password. Please try again.');
+    } catch (err) {
+      setError(reason(err));
     }
   }
 
