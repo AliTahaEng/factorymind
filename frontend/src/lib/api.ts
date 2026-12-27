@@ -3,6 +3,7 @@ import type {
   AuthResponse,
   User,
   InspectionList,
+  InspectionSummary,
   Inspection,
   DefectRate,
   ModelPerformance,
@@ -67,6 +68,13 @@ export async function getInspections(page = 1, size = 20): Promise<InspectionLis
 
 export async function getInspection(id: string): Promise<Inspection> {
   const res = await apiClient.get<Inspection>(`/api/v1/inspections/${id}`);
+  return res.data;
+}
+
+export async function getSummary(since: string): Promise<InspectionSummary> {
+  const res = await apiClient.get<InspectionSummary>('/api/v1/analytics/summary', {
+    params: { since },
+  });
   return res.data;
 }
 

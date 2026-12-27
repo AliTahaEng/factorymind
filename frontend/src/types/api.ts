@@ -49,6 +49,15 @@ export interface InspectionList {
 }
 
 // ── Analytics ────────────────────────────────────────────────────────────────
+/** Matches backend InspectionSummary schema */
+export interface InspectionSummary {
+  since: string;
+  inspections: number;
+  defects: number;
+  active_cameras: number;
+  avg_processing_time_ms: number | null;
+}
+
 /** Matches backend DefectRatePoint schema */
 export interface DefectRate {
   period: string;
